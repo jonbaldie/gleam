@@ -4,6 +4,14 @@ All notable changes to this project will be documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). This project uses [Semantic Versioning](https://semver.org/).
 
+## [v0.3.1] — 2026-11-29
+
+### Added
+- `cache.MetadataCache`, an optional interface for reading a live entry without its body (#142, #152).
+
+### Fixed
+- Answer matching conditional requests for Redis-cached entries without reading the body from Redis. New Redis entries use a new value format; older versions treat them as cache misses, so mixed-version deployments or rollbacks can increase origin traffic until entries expire or are replaced (#142, #152).
+
 ## [v0.3.0] — 2026-11-05
 
 ### Changed
@@ -149,3 +157,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). This pr
 [v0.1.11]: https://github.com/jonbaldie/gleam/compare/v0.1.10...v0.1.11
 [v0.2.0]: https://github.com/jonbaldie/gleam/compare/v0.1.11...v0.2.0
 [v0.3.0]: https://github.com/jonbaldie/gleam/compare/v0.2.0...v0.3.0
+[v0.3.1]: https://github.com/jonbaldie/gleam/compare/v0.3.0...v0.3.1
