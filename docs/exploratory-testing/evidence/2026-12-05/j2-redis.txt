@@ -1,0 +1,264 @@
+bad redis url exit=1 output='2026/12/05 02:20:00 invalid REDIS_URL: redis: invalid URL scheme:'
+OK bad redis url exits: 2026/12/05 02:20:00 invalid REDIS_URL: redis: invalid URL scheme:
+redis=58004 A=58008 pid=30500 B=58013 pid=30501
+{
+  "first": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:20:01 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.006,
+    "error": null
+  },
+  "second_b": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:20:01 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "count": 1
+}
+OK second instance reuses the redis entry: count=1 age=0 body='page-v1 q='
+{
+  "conditional_pair": [
+    {
+      "status": null,
+      "headers": {},
+      "body": "",
+      "body_len": 0,
+      "elapsed": 0.0,
+      "error": "TypeError(\"expected string or bytes-like object, got 'NoneType'\")"
+    }
+  ],
+  "count": 1
+}
+FAIL conditional hit is an empty 304 and the next request on that connection still returns the body: cond={'status': None, 'headers': {}, 'body': '', 'body_len': 0, 'elapsed': 0.0, 'error': 'TypeError("expected string or bytes-like object, got \'NoneType\'")'} follow={'error': 'no second response'} count=1
+OK 304 content-length is absent or zero: Content-Length=None etag=None headers={}
+OK 304 still carries the etag: None
+OK if-none-match wins over a matching if-modified-since: status=200 body='page-v1 q=' count=1
+{
+  "ims_hit": {
+    "status": 304,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=300",
+      "Date": "Sat, 05 Dec 2026 02:20:01 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "ims_miss": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:20:01 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.001,
+    "error": null
+  }
+}
+OK if-modified-since uses the stored last-modified: hit=304 miss=200 count=1
+OK post through the other instance invalidates: stored=from-b body='page-v2 q=' count=2
+OK restart still serves the redis entry: body='page-v2 q=' age=0 count=2
+{
+  "warm": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "8",
+      "Date": "Sat, 05 Dec 2026 02:20:01 GMT",
+      "Etag": "\"mlm\"",
+      "Last-Modified": "Sat, 01 Dec 2026 03:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "multi-lm",
+    "body_len": 8,
+    "elapsed": 0.003,
+    "error": null
+  },
+  "cond_lm": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "8",
+      "Date": "Sat, 05 Dec 2026 02:20:01 GMT",
+      "Etag": "\"mlm\"",
+      "Last-Modified": "Sat, 01 Dec 2026 03:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "multi-lm",
+    "body_len": 8,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "count": 1
+}
+OK multiple last-modified is not a 304: status=200 body='multi-lm' count=1
+OK only-if-cached miss is 504: {'status': 504, 'headers': {'Date': 'Sat, 05 Dec 2026 02:20:01 GMT', 'Content-Length': '0'}, 'body': '', 'body_len': 0, 'elapsed': 0.001, 'error': None}
+{
+  "during_outage": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "23",
+      "Date": "Sat, 05 Dec 2026 02:20:01 GMT",
+      "Etag": "\"v2\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v2 q=during=outage",
+    "body_len": 23,
+    "elapsed": 0.155,
+    "error": null
+  },
+  "count": 1
+}
+OK get during redis outage still reaches origin: status=200 elapsed=0.155 body='page-v2 q=during=outage'
+OK caching resumes after redis returns: hit_age=0 page_count=3
+OK v0.3.0 caches before the upgrade: count=1
+{
+  "upgraded": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=120",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:20:02 GMT",
+      "Etag": "\"legacy\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "legacy-body",
+    "body_len": 11,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "upgraded_cond": [
+    {
+      "status": 304,
+      "headers": {
+        "Age": "0",
+        "Cache-Control": "public, max-age=120",
+        "Date": "Sat, 05 Dec 2026 02:20:02 GMT",
+        "Etag": "\"legacy\"",
+        "Server": "BaseHTTP/0.6 Python/3.14.10"
+      },
+      "body": "",
+      "body_len": 0,
+      "elapsed": 0.002,
+      "error": null
+    },
+    {
+      "status": 200,
+      "headers": {
+        "Age": "0",
+        "Cache-Control": "public, max-age=120",
+        "Content-Length": "11",
+        "Date": "Sat, 05 Dec 2026 02:20:02 GMT",
+        "Etag": "\"legacy\"",
+        "Server": "BaseHTTP/0.6 Python/3.14.10",
+        "Content-Type": "text/plain; charset=utf-8"
+      },
+      "body": "legacy-body",
+      "body_len": 11,
+      "elapsed": 0.001,
+      "error": null
+    }
+  ],
+  "legacy_count": 1
+}
+OK v0.3.1 reads the entry written by v0.3.0: body='legacy-body' age=0 count=1 cond=[{'status': 304, 'headers': {'Age': '0', 'Cache-Control': 'public, max-age=120', 'Date': 'Sat, 05 Dec 2026 02:20:02 GMT', 'Etag': '"legacy"', 'Server': 'BaseHTTP/0.6 Python/3.14.10'}, 'body': '', 'body_len': 0, 'elapsed': 0.002, 'error': None}, {'status': 200, 'headers': {'Age': '0', 'Cache-Control': 'public, max-age=120', 'Content-Length': '11', 'Date': 'Sat, 05 Dec 2026 02:20:02 GMT', 'Etag': '"legacy"', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'legacy-body', 'body_len': 11, 'elapsed': 0.001, 'error': None}]
+{
+  "written": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=120",
+      "Content-Length": "12",
+      "Date": "Sat, 05 Dec 2026 02:20:02 GMT",
+      "Etag": "\"newpath\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "newpath-body",
+    "body_len": 12,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "rollback": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=120",
+      "Content-Length": "12",
+      "Date": "Sat, 05 Dec 2026 02:20:02 GMT",
+      "Etag": "\"newpath\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "newpath-body",
+    "body_len": 12,
+    "elapsed": 0.005,
+    "error": null
+  },
+  "legacy_still": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=120",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:20:02 GMT",
+      "Etag": "\"legacy\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "legacy-body",
+    "body_len": 11,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "counts": {
+    "newpath": 2,
+    "legacy": 1
+  }
+}
+OK v0.3.0 treats a v0.3.1 entry as a miss and still reads its own entry: newpath_count=2 legacy_count=1

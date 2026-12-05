@@ -1,0 +1,103 @@
+{
+  "en": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:27:39 GMT",
+      "Etag": "\"lang-en\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=en",
+    "body_len": 7,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "fr": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:27:39 GMT",
+      "Etag": "\"lang-fr\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=fr",
+    "body_len": 7,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "en2": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:27:39 GMT",
+      "Etag": "\"lang-en\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=en",
+    "body_len": 7,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "fr2": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:27:39 GMT",
+      "Etag": "\"lang-fr\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=fr",
+    "body_len": 7,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "none": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "9",
+      "Date": "Sat, 05 Dec 2026 02:27:39 GMT",
+      "Etag": "\"lang-none\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=none",
+    "body_len": 9,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "none2": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "9",
+      "Date": "Sat, 05 Dec 2026 02:27:39 GMT",
+      "Etag": "\"lang-none\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=none",
+    "body_len": 9,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "count": 3
+}
+OK configured Accept-Language keeps separate representations: count=3 en2='lang=en' fr2='lang=fr' none2='lang=none' ages=['0', '0', '0']

@@ -1,0 +1,405 @@
+bad CACHE_TYPE exit=1 output="2026/12/05 02:19:58 invalid CACHE_TYPE, must be 'memory' (default) or 'redis'"
+OK bad cache type exits: 2026/12/05 02:19:58 invalid CACHE_TYPE, must be 'memory' (default) or 'redis'
+bad ORIGIN_URL exit=1 output='2026/12/05 02:19:58 invalid ORIGIN_URL "not a url": must include http or https scheme'
+OK bad origin exits: 2026/12/05 02:19:58 invalid ORIGIN_URL "not a url": must include http or https scheme
+origin=57935 gleam=57937 pid=30484
+startup log: 2026/12/05 02:19:58 Gleam started with Origin: http://127.0.0.1:57935, TTL: 5m0s, Port: 57937
+{
+  "first": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:19:58 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.005,
+    "error": null
+  },
+  "second": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:19:58 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "third": {
+    "status": 200,
+    "headers": {
+      "Age": "1",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:19:58 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "counts": {
+    "GET /page": 1,
+    "GET /__counts": 1
+  }
+}
+OK second get is cache hit: counts=1 age2=0 age3=1
+OK age increases after a second: 1
+OK query strings are separate and repeated: blue='page-v1 q=color=blue' count=1
+{
+  "encoded": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "20",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=name=a%20b",
+    "body_len": 20,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "echoed": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Content-Length": "108",
+      "Content-Type": "application/json",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10"
+    },
+    "body": "{\"host\": \"127.0.0.1:57935\", \"path\": \"/echo?name=a%20b\", \"x_request_id\": \"rid-1\", \"cookie\": null, \"count\": 1}",
+    "body_len": 108,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "direct_page": {
+    "status": 200,
+    "headers": {
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Content-Length": "20",
+      "Cache-Control": "public, max-age=300",
+      "ETag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "X-Marker": "page"
+    },
+    "body": "page-v1 q=name=a%20b",
+    "body_len": 20,
+    "elapsed": 0.001,
+    "error": null
+  }
+}
+OK query and request id reach origin: {"host": "127.0.0.1:57935", "path": "/echo?name=a%20b", "x_request_id": "rid-1", "cookie": null, "count": 1}
+OK origin sees origin host not the gleam listen host: 127.0.0.1:57935
+{
+  "head": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "after_head": {
+    "status": 200,
+    "headers": {
+      "Age": "1",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:19:58 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "counts": {
+    "GET /page": 1,
+    "GET /__counts": 4,
+    "GET /page?color=blue": 1,
+    "GET /page?name=a%20b": 2,
+    "GET /echo?name=a%20b": 1,
+    "HEAD /page": 1
+  }
+}
+OK head has no body: {'status': 200, 'headers': {'Cache-Control': 'public, max-age=300', 'Content-Length': '10', 'Date': 'Sat, 05 Dec 2026 02:19:59 GMT', 'Etag': '"v1"', 'Last-Modified': 'Fri, 01 Dec 2026 00:00:00 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'page'}, 'body': '', 'body_len': 0, 'elapsed': 0.001, 'error': None}
+OK head does not invalidate cached get: get_count=1 head_count=1
+{
+  "full": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"range\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "0123456789",
+    "body_len": 10,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "partial": {
+    "status": 206,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "4",
+      "Content-Range": "bytes 0-3/10",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"range\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "0123",
+    "body_len": 4,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "full2": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Age": "0",
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"range\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "0123456789",
+    "body_len": 10,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "range_counts": 2
+}
+OK range does not replace the full representation: full2='0123456789' count=2 partial_status=206
+{
+  "en": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"lang-en\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=en",
+    "body_len": 7,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "fr": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"lang-fr\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=fr",
+    "body_len": 7,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "en2": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Etag": "\"lang-en\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Vary": "Accept-Language",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "lang=en",
+    "body_len": 7,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "vary_count": 3
+}
+OK unconfigured Vary is not cross-served: count=3 en2='lang=en'
+{
+  "cookie": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Set-Cookie": "session=secret",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "cookie-page",
+    "body_len": 11,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "cookie2": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Set-Cookie": "session=secret",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "cookie-page",
+    "body_len": 11,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "cookie_count": 2
+}
+OK set-cookie response is not reused: count=2 first={'Cache-Control': 'public, max-age=60', 'Content-Length': '11', 'Date': 'Sat, 05 Dec 2026 02:19:59 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'Set-Cookie': 'session=secret', 'Content-Type': 'text/plain; charset=utf-8'} second={'Cache-Control': 'public, max-age=60', 'Content-Length': '11', 'Date': 'Sat, 05 Dec 2026 02:19:59 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'Set-Cookie': 'session=secret', 'Content-Type': 'text/plain; charset=utf-8'}
+{
+  "before": "page-v1 q=",
+  "posted": {
+    "status": 204,
+    "headers": {
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Stored": "hello-body",
+      "X-Version": "2"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "after": "page-v2 q=",
+  "notes": [
+    "hello-body"
+  ],
+  "get_count": 2
+}
+OK post body is forwarded and invalidates: stored=hello-body after='page-v2 q=' gets=2
+{
+  "failed": {
+    "status": 500,
+    "headers": {
+      "Content-Length": "4",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "nope",
+    "body_len": 4,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "still": "page-v2 q=",
+  "get_count": 2
+}
+FAIL failed post does not invalidate: status=500 still='page-v2 q=' gets=2
+OK post does not invalidate a different query: qs2='page-v2 q=keep=1' count=1
+OK delete invalidates that uri: qs3='page-v4 q=keep=1' count=2
+OK a missing path can be corrected by requesting a real path: missing=404 recovered=200
+{
+  "redir": {
+    "status": 302,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "0",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Location": "/page",
+      "Server": "BaseHTTP/0.6 Python/3.14.10"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "redir2": {
+    "status": 302,
+    "headers": {
+      "Cache-Control": "public, max-age=60",
+      "Content-Length": "0",
+      "Date": "Sat, 05 Dec 2026 02:19:59 GMT",
+      "Location": "/page",
+      "Server": "BaseHTTP/0.6 Python/3.14.10"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "redirect_count": 2
+}
+OK redirect is passed through and not stored: status=302 loc=/page count=2
+trailer direct has checksum=True first=True second=True
+OK announced trailer survives a cache hit: direct=True first=True second=True
+log lines mentioning forged/ok: ['2026/12/05 02:19:59 Received request: GET /ok%0Aforged-line']
+--- gleam log tail ---
+2026/12/05 02:19:59 Received request: GET /page
+2026/12/05 02:19:59 Received request: POST /page
+2026/12/05 02:19:59 Received request: GET /page
+2026/12/05 02:19:59 Received request: GET /page
+2026/12/05 02:19:59 Received request: POST /page
+2026/12/05 02:19:59 Received request: GET /page
+2026/12/05 02:19:59 Received request: DELETE /page
+2026/12/05 02:19:59 Received request: GET /page
+2026/12/05 02:19:59 Received request: GET /missing
+2026/12/05 02:19:59 Received request: GET /page
+2026/12/05 02:19:59 Received request: GET /redirect
+2026/12/05 02:19:59 Received request: GET /redirect
+2026/12/05 02:19:59 Received request: GET /trailers
+2026/12/05 02:19:59 Received request: GET /trailers
+2026/12/05 02:19:59 Received request: GET /ok%0Aforged-line
+OK encoded newline stays on one log line: ['2026/12/05 02:19:59 Received request: GET /ok%0Aforged-line']
+{
+  "cookie_a": "page-v4 q=who=cookie",
+  "cookie_b": "page-v4 q=who=cookie",
+  "count": 1
+}
+OK empty CACHE_VARY_HEADERS ignores cookies: count=1 b='page-v4 q=who=cookie'

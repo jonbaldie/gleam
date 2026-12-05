@@ -1,0 +1,208 @@
+ttl 0 exit=1 output='2026/12/05 02:20:03 invalid TTL_MINUTES 0: must be greater than 0'
+OK zero ttl is rejected: 2026/12/05 02:20:03 invalid TTL_MINUTES 0: must be greater than 0
+origin=58103 gleam=58105 pid=30509
+{
+  "bare": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "max-age",
+      "Content-Length": "4",
+      "Date": "Sat, 05 Dec 2026 02:20:03 GMT",
+      "Etag": "\"bare\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "bare",
+    "body_len": 4,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "bare2": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "max-age",
+      "Content-Length": "4",
+      "Date": "Sat, 05 Dec 2026 02:20:03 GMT",
+      "Etag": "\"bare\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "bare",
+    "body_len": 4,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "multi": {
+    "status": 200,
+    "headers": {
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:20:03 GMT",
+      "Etag": "\"exp\"",
+      "Expires": "Fri, 01 Dec 2030 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "expires",
+    "body_len": 7,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "multi2": {
+    "status": 200,
+    "headers": {
+      "Content-Length": "7",
+      "Date": "Sat, 05 Dec 2026 02:20:03 GMT",
+      "Etag": "\"exp\"",
+      "Expires": "Fri, 01 Dec 2030 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "expires",
+    "body_len": 7,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "counts": {
+    "GET /heuristic": 1,
+    "GET /short": 1,
+    "GET /bare-max-age": 2,
+    "GET /multi-expires": 2,
+    "GET /__counts": 1
+  }
+}
+OK bare max-age is not stored for the configured ttl: count=2 age=None
+OK multiple expires fields are not stored as fresh: count=2 age=None
+{
+  "short2": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=2",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:20:06 GMT",
+      "Etag": "\"short\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "short-fresh",
+    "body_len": 11,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "heuristic2": {
+    "status": 200,
+    "headers": {
+      "Age": "3",
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:20:03 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "counts": {
+    "short": 2,
+    "heuristic": 1
+  }
+}
+OK explicit max-age expires before the configured ttl: count=2 age=None
+OK heuristic entry is still fresh inside one minute: count=1 age=3
+{
+  "cached_origin_down": {
+    "status": 200,
+    "headers": {
+      "Age": "4",
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:20:03 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "no_cache_origin_down": {
+    "status": 200,
+    "headers": {
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:20:07 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "expired_origin_down": {
+    "status": 200,
+    "headers": {
+      "Age": "1",
+      "Cache-Control": "public, max-age=2",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:20:06 GMT",
+      "Etag": "\"short\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "short-fresh",
+    "body_len": 11,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "only": {
+    "status": 200,
+    "headers": {
+      "Age": "4",
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:20:03 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.001,
+    "error": null
+  }
+}
+OK fresh cache hit succeeds while origin is down: {'status': 200, 'headers': {'Age': '4', 'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:20:03 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.002, 'error': None}
+FAIL no-cache does not reuse a fresh entry when origin is down: {'status': 200, 'headers': {'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:20:07 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.002, 'error': None}
+FAIL expired entry does not hang when origin is down: {'status': 200, 'headers': {'Age': '1', 'Cache-Control': 'public, max-age=2', 'Content-Length': '11', 'Date': 'Sat, 05 Dec 2026 02:20:06 GMT', 'Etag': '"short"', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'short-fresh', 'body_len': 11, 'elapsed': 0.001, 'error': None}
+OK only-if-cached still serves the fresh entry: {'status': 200, 'headers': {'Age': '4', 'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:20:03 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.001, 'error': None}
+OK origin recovery serves and then caches: delta=1
+waiting 65.0s for heuristic ttl
+{
+  "once": {
+    "status": 200,
+    "headers": {
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:20:07 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "after": {
+    "status": null,
+    "headers": {},
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.001,
+    "error": "ConnectionRefusedError(61, 'Connection refused')"
+  },
+  "heuristic_delta": 1,
+  "waited": 66.0
+}
+FAIL heuristic entry expires at the configured one minute ttl: delta=1 age=None waited=66.0
+j3 elapsed from first gleam 69.8s

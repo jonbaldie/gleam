@@ -1,0 +1,71 @@
+{
+  "first": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:24:11 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "second": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:24:11 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "failed": {
+    "status": 500,
+    "headers": {
+      "Content-Length": "4",
+      "Date": "Sat, 05 Dec 2026 02:24:11 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "nope",
+    "body_len": 4,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "still": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:24:11 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "before": 1,
+  "after": 1
+}
+OK failed post leaves the cached get in place: status=500 before=1 after=1 still='page-v1 q=' age=0

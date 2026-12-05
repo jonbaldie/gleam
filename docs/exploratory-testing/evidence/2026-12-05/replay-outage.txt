@@ -1,0 +1,72 @@
+origin pid=33577 port=59917 gleam pid=33578 port=59920
+stored heuristic age=None short=200
+OK killed origin refuses new connections: {'status': None, 'headers': {}, 'body': '', 'body_len': 0, 'elapsed': 0.0, 'error': "ConnectionRefusedError(61, 'Connection refused')"}
+{
+  "fresh": {
+    "status": 200,
+    "headers": {
+      "Age": "3",
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:26:30 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "nocache": {
+    "status": 502,
+    "headers": {
+      "Date": "Sat, 05 Dec 2026 02:26:33 GMT",
+      "Content-Length": "0"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "expired": {
+    "status": 502,
+    "headers": {
+      "Date": "Sat, 05 Dec 2026 02:26:33 GMT",
+      "Content-Length": "0"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "only": {
+    "status": 200,
+    "headers": {
+      "Age": "3",
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:26:30 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.001,
+    "error": null
+  }
+}
+gleam log tail:
+2026/12/05 02:26:30 Gleam started with Origin: http://127.0.0.1:59917, TTL: 1m0s, Port: 59920
+2026/12/05 02:26:30 Received request: GET /heuristic
+2026/12/05 02:26:30 Received request: GET /short
+2026/12/05 02:26:33 Received request: GET /heuristic
+2026/12/05 02:26:33 Received request: GET /heuristic
+2026/12/05 02:26:33 http: proxy error: dial tcp 127.0.0.1:59917: connect: connection refused
+2026/12/05 02:26:33 Received request: GET /short
+2026/12/05 02:26:33 http: proxy error: dial tcp 127.0.0.1:59917: connect: connection refused
+2026/12/05 02:26:33 Received request: GET /heuristic
+
+OK fresh hit survives a killed origin: {'status': 200, 'headers': {'Age': '3', 'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:26:30 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.001, 'error': None}
+OK no-cache fails when the origin process is dead: {'status': 502, 'headers': {'Date': 'Sat, 05 Dec 2026 02:26:33 GMT', 'Content-Length': '0'}, 'body': '', 'body_len': 0, 'elapsed': 0.001, 'error': None}
+OK max-age expiry fails closed when the origin process is dead: {'status': 502, 'headers': {'Date': 'Sat, 05 Dec 2026 02:26:33 GMT', 'Content-Length': '0'}, 'body': '', 'body_len': 0, 'elapsed': 0.001, 'error': None}
+OK only-if-cached still serves the fresh entry: {'status': 200, 'headers': {'Age': '3', 'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:26:30 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.001, 'error': None}

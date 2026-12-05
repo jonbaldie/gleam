@@ -82,7 +82,7 @@ New readers can read entries written by older versions. Older readers treat the 
 
 ## Exploratory testing
 
-Reports from hands-on testing passes, with replay steps and evidence, live in [`docs/exploratory-testing/`](docs/exploratory-testing/). Latest: [2026-11-06](docs/exploratory-testing/2026-11-06-exploratory-testing.md).
+Reports from hands-on testing passes, with replay steps and evidence, live in [`docs/exploratory-testing/`](docs/exploratory-testing/). Latest: [2026-12-05](docs/exploratory-testing/2026-12-05-exploratory-testing.md).
 
 ## Naming
 

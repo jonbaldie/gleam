@@ -1,0 +1,25 @@
+{
+  "page": {
+    "status": 200,
+    "body_len": 577,
+    "elapsed": 0.104,
+    "error": null,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Age": "3376",
+      "Allow": "GET, HEAD",
+      "Alt-Svc": "h3=\":443\"; ma=86400",
+      "Cf-Cache-Status": "HIT",
+      "Cf-Ray": "a64f9c614b8a0f12-MAN",
+      "Content-Type": "text/html; charset=utf-8",
+      "Date": "Sat, 05 Dec 2026 02:27:17 GMT",
+      "Last-Modified": "Fri, 04 Dec 2026 18:02:55 GMT",
+      "Server": "cloudflare",
+      "Transfer-Encoding": "chunked"
+    }
+  },
+  "page2_status": 200,
+  "page2_len": 577,
+  "page2_age": "3376"
+}
+OK https example.com front door returns a page twice: status=200 len=577 err=None second=200 age=3376
