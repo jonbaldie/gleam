@@ -1,0 +1,38 @@
+{
+  "first": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=120",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:24:13 GMT",
+      "Etag": "\"legacy\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "legacy-body",
+    "body_len": 11,
+    "elapsed": 0.003,
+    "error": null
+  },
+  "upgraded": {
+    "status": 200,
+    "headers": {
+      "Age": "3",
+      "Cache-Control": "public, max-age=120",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:24:13 GMT",
+      "Etag": "\"legacy\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "legacy-body",
+    "body_len": 11,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "count": 1,
+  "age": "3"
+}
+OK v0.3.1 still serves the three-second-old v0.3.0 entry: count=1 body='legacy-body'
+OBSERVE legacy age after 3s residence: 3
+OK legacy entry age includes residence time: Age=3 after about 3 seconds between store and read

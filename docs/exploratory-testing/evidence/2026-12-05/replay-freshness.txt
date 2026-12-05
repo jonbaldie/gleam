@@ -1,0 +1,105 @@
+gleam pid=31445 port=58838 origin=58836
+OK no-cache reaches origin while it is up: count=2 age=None
+OK origin port is closed before the outage requests: 58836
+{
+  "fresh": {
+    "status": 200,
+    "headers": {
+      "Age": "3",
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:24:17 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "nocache": {
+    "status": 200,
+    "headers": {
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:24:20 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.002,
+    "error": null
+  },
+  "expired": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=2",
+      "Content-Length": "11",
+      "Date": "Sat, 05 Dec 2026 02:24:20 GMT",
+      "Etag": "\"short\"",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "short-fresh",
+    "body_len": 11,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "only": {
+    "status": 200,
+    "headers": {
+      "Age": "3",
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:24:17 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "short_age_at_store": null
+}
+OK fresh heuristic hit succeeds with origin down: {'status': 200, 'headers': {'Age': '3', 'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:24:17 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.002, 'error': None}
+FAIL no-cache does not serve the fresh entry when origin is down: {'status': 200, 'headers': {'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:24:20 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.002, 'error': None}
+FAIL entry past max-age is not served and does not hang when origin is down: {'status': 200, 'headers': {'Cache-Control': 'public, max-age=2', 'Content-Length': '11', 'Date': 'Sat, 05 Dec 2026 02:24:20 GMT', 'Etag': '"short"', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'short-fresh', 'body_len': 11, 'elapsed': 0.001, 'error': None}
+OK only-if-cached serves the fresh entry without origin: {'status': 200, 'headers': {'Age': '3', 'Content-Length': '14', 'Date': 'Sat, 05 Dec 2026 02:24:17 GMT', 'Server': 'BaseHTTP/0.6 Python/3.14.10', 'X-Marker': 'heuristic', 'Content-Type': 'text/plain; charset=utf-8'}, 'body': 'heuristic-body', 'body_len': 14, 'elapsed': 0.001, 'error': None}
+ttl wait 65.7s gleam_exit=None alive=True
+{
+  "once": {
+    "status": 200,
+    "headers": {
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:24:21 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.003,
+    "error": null
+  },
+  "after": {
+    "status": 200,
+    "headers": {
+      "Content-Length": "14",
+      "Date": "Sat, 05 Dec 2026 02:25:26 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "heuristic",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "heuristic-body",
+    "body_len": 14,
+    "elapsed": 0.004,
+    "error": null
+  },
+  "delta": 2,
+  "waited": 65.7,
+  "gleam_exit": null
+}
+OK gleam stays up for the ttl wait: exit=None
+OK heuristic entry is fetched again after one minute: delta=2 waited=65.7 after_age=None after_status=200

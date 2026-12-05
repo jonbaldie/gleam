@@ -1,0 +1,11 @@
+date=2026-12-05T02:16:23Z
+sha=8316009ad9e7541cd95d7a2b9f016fa1b31b5f74
+go=go version go1.26.3 darwin/arm64
+redis=Redis server v=8.6.0 sha=00000000:1 malloc=libc bits=64 build=3a9500ea9dd40ba1
+python=Python 3.14.10
+uname=Darwin Jonathans-iMac.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:18:29 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T8122 arm64
+gleam_bin=/Users/jonathanbaldie/Code-2/github.com/jonbaldie/gleam/.worktrees/exploratory-testing-20261205/.et-bin/gleam
+cac03bfa92d35cdec0fdee9b40700b829f8e071298205403dbd991a53f5d5a1a  /Users/jonathanbaldie/Code-2/github.com/jonbaldie/gleam/.worktrees/exploratory-testing-20261205/.et-bin/gleam
+b1c470305432aa779e6ab7ab67c432a7b02e56fa48d53aa5c6d5645955f9cb13  /Users/jonathanbaldie/Code-2/github.com/jonbaldie/gleam/.worktrees/exploratory-testing-20261205/.et-bin/gleam-v0.3.0
+gomodcache=/Users/jonathanbaldie/Code-2/github.com/jonbaldie/gleam/.worktrees/exploratory-testing-20261205/.gocache/mod
+gocache=/Users/jonathanbaldie/.fleet/caches/go-build

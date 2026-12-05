@@ -1,0 +1,132 @@
+{
+  "en": {
+    "status": 404,
+    "headers": {
+      "Content-Length": "12",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "no-such-path",
+    "body_len": 12,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "fr": {
+    "status": 404,
+    "headers": {
+      "Content-Length": "12",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "no-such-path",
+    "body_len": 12,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "en2": {
+    "status": 404,
+    "headers": {
+      "Content-Length": "12",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "no-such-path",
+    "body_len": 12,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "fr2": {
+    "status": 404,
+    "headers": {
+      "Content-Length": "12",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "no-such-path",
+    "body_len": 12,
+    "elapsed": 0.0,
+    "error": null
+  },
+  "count": 4
+}
+FAIL configured Accept-Language keeps separate representations: count=4 en2='no-such-path' fr2='no-such-path'
+{
+  "head": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.003,
+    "error": null
+  },
+  "get": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "head2": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page"
+    },
+    "body": "",
+    "body_len": 0,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "get2": {
+    "status": 200,
+    "headers": {
+      "Age": "0",
+      "Cache-Control": "public, max-age=300",
+      "Content-Length": "10",
+      "Date": "Sat, 05 Dec 2026 02:27:16 GMT",
+      "Etag": "\"v1\"",
+      "Last-Modified": "Fri, 01 Dec 2026 00:00:00 GMT",
+      "Server": "BaseHTTP/0.6 Python/3.14.10",
+      "X-Marker": "page",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "page-v1 q=",
+    "body_len": 10,
+    "elapsed": 0.001,
+    "error": null
+  },
+  "counts": {
+    "GET /vary": 4,
+    "GET /__counts": 2,
+    "HEAD /page": 2,
+    "GET /page": 1
+  }
+}
+OK head before get does not empty the get body: get='page-v1 q=' get2='page-v1 q=' counts={'GET /vary': 4, 'GET /__counts': 2, 'HEAD /page': 2, 'GET /page': 1}
