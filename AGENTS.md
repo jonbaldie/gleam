@@ -22,15 +22,13 @@ Single-context layout — root `CONTEXT.md` plus `docs/adr/`. See `docs/agents/d
 
 ## Build & Test
 
-_Add your build and test commands here_
+Follow [Develop in Docker](README.md#develop-in-docker) for a standalone environment.
+Inside the development image, run `./scripts/test-dev.sh` for the build, lint,
+Redis integration tests, and external module check. Use `go build ./...` to
+compile and `go test ./...` for a quick test run. The Redis tests skip unless
+`GLEAM_TEST_REDIS_URL` is set. The script sets it for you.
 
 For mutation tests, set `GOMAXPROCS=1` and pass `--workers=1` to `mutago` to keep the host responsive. This applies to local runs only; see `.github/workflows/mutation.yml` for the pinned Mutago version and its coverage, MSI, logger, timeout, and package arguments.
-
-```bash
-# Example:
-# npm install
-# npm test
-```
 
 ## Architecture Overview
 

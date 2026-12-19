@@ -1,0 +1,21 @@
+name: Standalone development
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dev-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test the standalone development image
+        run: |
+          docker build -f dev.Dockerfile -t gleam-dev .
+          docker run --rm gleam-dev

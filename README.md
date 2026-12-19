@@ -30,6 +30,39 @@ Gleam will cache GET requests and serve cached responses when available, improvi
 
 As a shared cache, Gleam will not reuse a response for a request carrying an `Authorization` header unless that response explicitly permits shared caching with `Cache-Control: public`, `must-revalidate`, or `s-maxage` (RFC 9111 section 3.5).
 
+## Develop in Docker
+
+You need Docker and internet access. From the repository root, run both commands.
+
+```sh
+docker build -f dev.Dockerfile -t gleam-dev .
+docker run --rm gleam-dev
+```
+
+The image includes a copy of the source in `/workspace`. Its default command,
+`./scripts/test-dev.sh`, builds Gleam, runs the pinned linter, and tests all
+packages against a temporary Redis server inside the container. It also tests
+the local module from a separate Go program. This last check downloads
+dependencies into a fresh cache on each run.
+
+To test local edits without a rebuild, mount the repository read-only.
+Rebuild the image when you change the tools or their versions.
+
+```sh
+docker run --rm -v "$PWD:/workspace:ro" gleam-dev
+```
+
+To work on the image's copy, run `docker run --rm -it gleam-dev bash`.
+Run `./scripts/test-dev.sh` in the shell to repeat the checks. Changes to
+this copy disappear when you exit.
+
+To start the proxy with its default memory cache, run the following command.
+Open [localhost:8080](http://localhost:8080) to send a request.
+
+```sh
+docker run --rm -p 127.0.0.1:8080:8080 gleam-dev go run .
+```
+
 ## Linting
 
 The repository lint gate is:
