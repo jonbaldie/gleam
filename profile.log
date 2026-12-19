@@ -1,0 +1,91 @@
+cores 8
++ 1797699570.589265 set -euo pipefail
+++ 1797699570.589491 dirname ./scripts/test-dev.sh
++ 1797699570.589918 cd ./scripts/..
++ 1797699570.589983 go build ./...
++ 1797699578.318341 golangci-lint run --build-tags=gms_pure_go ./...
+0 issues.
+++ 1797699580.273037 mktemp -d
++ 1797699580.273407 redis_dir=/tmp/tmp.OEh2zHc7dQ
++ 1797699580.273469 redis_pid=2164
++ 1797699580.273479 trap 'kill "$redis_pid" 2>/dev/null || true; wait "$redis_pid" || true; rmdir "$redis_dir"' EXIT
++ 1797699580.273509 for attempt in {1..50}
++ 1797699580.273505 redis-server --bind 127.0.0.1 --dir /tmp/tmp.OEh2zHc7dQ --save '' --appendonly no --loglevel warning
+++ 1797699580.273613 timeout 1 redis-cli ping
++ 1797699580.291678 [[ '' == PONG ]]
++ 1797699580.291716 kill -0 2164
++ 1797699580.291733 ((  attempt == 50  ))
++ 1797699580.291742 sleep 0.1
+2164:C 19 Dec 2026 16:59:40.292 # oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+2164:C 19 Dec 2026 16:59:40.292 # Redis version=7.0.15, bits=64, commit=00000000, modified=0, pid=2164, just started
+2164:C 19 Dec 2026 16:59:40.292 # Configuration loaded
+2164:M 19 Dec 2026 16:59:40.293 # Server initialized
++ 1797699580.393180 for attempt in {1..50}
+++ 1797699580.393329 timeout 1 redis-cli ping
++ 1797699580.395772 [[ PONG == PONG ]]
++ 1797699580.395863 timeout 1 redis-cli info server
++ 1797699580.395908 grep -q '^process_id:2164[[:space:]]*$'
++ 1797699580.397585 break
++ 1797699580.397606 GLEAM_TEST_REDIS_URL=redis://127.0.0.1:6379/0
++ 1797699580.397607 go test -count=1 ./...
+ok  	github.com/jonbaldie/gleam	0.009s
+ok  	github.com/jonbaldie/gleam/cache	1.359s
+ok  	github.com/jonbaldie/gleam/cachepolicy	0.002s
+?   	github.com/jonbaldie/gleam/docs/exploratory-testing/evidence/2026-10-03	[no test files]
+ok  	github.com/jonbaldie/gleam/proxy	0.030s
++ 1797699582.700832 TMPDIR=/tmp
++ 1797699582.700841 bash scripts/test-module-consumer.sh
+go: creating new go.mod: module example.com/gleam-consumer
+go: downloading github.com/jonbaldie/gleam v0.0.0
+go: downloading github.com/go-redis/redis/v8 v8.11.5
+go: downloading github.com/cespare/xxhash/v2 v2.1.2
+go: downloading github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f
+go: added github.com/cespare/xxhash/v2 v2.1.2
+go: added github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f
+go: added github.com/go-redis/redis/v8 v8.11.5
+go: added github.com/jonbaldie/gleam v0.0.0
+external consumer: two responses, one origin call
++ 1797699585.522960 kill 2164
++ 1797699585.523075 wait 2164
+2164:signal-handler (1797699585) Received SIGTERM scheduling shutdown...
+2164:M 19 Dec 2026 16:59:45.618 # User requested shutdown...
+2164:M 19 Dec 2026 16:59:45.618 # Redis is now ready to exit, bye bye...
++ 1797699585.618996 rmdir /tmp/tmp.OEh2zHc7dQ
+
+real	0m15.032s
+user	0m39.263s
+sys	0m5.128s
+168M	/home/gleam/.cache/go-build
+0	/home/gleam/.cache/goimports
+6.7M	/home/gleam/.cache/golangci-lint
+1.3M	/home/gleam/go
+233M	/usr/local/go
+332M	/usr/lib
+136M	/usr/share
+0 issues.
+3798:C 19 Dec 2026 16:59:46.243 # oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+3798:C 19 Dec 2026 16:59:46.243 # Redis version=7.0.15, bits=64, commit=00000000, modified=0, pid=3798, just started
+3798:C 19 Dec 2026 16:59:46.243 # Configuration loaded
+3798:M 19 Dec 2026 16:59:46.244 # Server initialized
+ok  	github.com/jonbaldie/gleam	0.012s
+ok  	github.com/jonbaldie/gleam/cache	1.368s
+ok  	github.com/jonbaldie/gleam/cachepolicy	0.003s
+?   	github.com/jonbaldie/gleam/docs/exploratory-testing/evidence/2026-10-03	[no test files]
+ok  	github.com/jonbaldie/gleam/proxy	0.033s
+go: creating new go.mod: module example.com/gleam-consumer
+go: downloading github.com/jonbaldie/gleam v0.0.0
+go: downloading github.com/go-redis/redis/v8 v8.11.5
+go: downloading github.com/cespare/xxhash/v2 v2.1.2
+go: downloading github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f
+go: added github.com/cespare/xxhash/v2 v2.1.2
+go: added github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f
+go: added github.com/go-redis/redis/v8 v8.11.5
+go: added github.com/jonbaldie/gleam v0.0.0
+external consumer: two responses, one origin call
+3798:signal-handler (1797699591) Received SIGTERM scheduling shutdown...
+3798:M 19 Dec 2026 16:59:51.222 # User requested shutdown...
+3798:M 19 Dec 2026 16:59:51.222 # Redis is now ready to exit, bye bye...
+
+real	0m5.380s
+user	0m5.006s
+sys	0m0.572s

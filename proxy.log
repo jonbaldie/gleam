@@ -1,0 +1,7 @@
+overlap consumer trace
+# get https://proxy.golang.org/github.com/jonbaldie/gleam/@v/list
+# get https://proxy.golang.org/github.com/jonbaldie/gleam/@v/v0.3.1.info
+# get https://proxy.golang.org/github.com/jonbaldie/gleam/@v/v0.3.1.mod
+external consumer: two responses, one origin call
+combined consumer trace
+external consumer: two responses, one origin call

@@ -1,0 +1,11 @@
+batch	run	image	seconds	bytes	packages	consumer	lint	errors
+confirm	1	gh1219:clean-base	12.269	862200420	4	1	1	0
+confirm	1	gh1219:final	4.897	624385684	4	1	1	0
+confirm	2	gh1219:clean-base	11.773	862200420	4	1	1	0
+confirm	2	gh1219:final	4.814	624385684	4	1	1	0
+confirm	3	gh1219:clean-base	11.885	862200420	4	1	1	0
+confirm	3	gh1219:final	4.821	624385684	4	1	1	0
+confirm	4	gh1219:clean-base	11.946	862200420	4	1	1	0
+confirm	4	gh1219:final	5.006	624385684	4	1	1	0
+confirm	5	gh1219:clean-base	11.773	862200420	4	1	1	0
+confirm	5	gh1219:final	4.764	624385684	4	1	1	0

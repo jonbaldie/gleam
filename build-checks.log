@@ -1,0 +1,14 @@
+No layer cache (base), base images already present
+#10 [7/8] RUN go mod download
+#10 DONE 0.8s
+real	0m14.281s
+No layer cache (final), base images already present
+#13 [stage-0 8/9] RUN go mod download     && go build net/http/httptest net/http/httputil testing github.com/go-redis/redis/v8
+#13 DONE 5.2s
+real	0m26.098s
+Rebuild after adding one new Go test
+#14 [stage-0 8/9] RUN go mod download     && go build net/http/httptest net/http/httputil testing github.com/go-redis/redis/v8
+#14 CACHED
+#15 [stage-0 9/9] COPY --chown=gleam:gleam . .
+#15 DONE 0.1s
+    edit_test.go:5: detected sandbox edit

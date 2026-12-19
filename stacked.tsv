@@ -1,0 +1,16 @@
+batch	run	image	seconds	bytes	packages	consumer	lint	errors
+stacked	1	gh1219:overlap	5.367	624385566	4	1	1	0
+stacked	1	gh1219:combined	6.056	624385610	4	1	1	0
+stacked	1	gh1219:all	5.35	624292438	4	1	1	0
+stacked	2	gh1219:overlap	6.086	624385566	4	1	1	0
+stacked	2	gh1219:combined	5.016	624385610	4	1	1	0
+stacked	2	gh1219:all	4.78	624292438	4	1	1	0
+stacked	3	gh1219:overlap	4.937	624385566	4	1	1	0
+stacked	3	gh1219:combined	4.808	624385610	4	1	1	0
+stacked	3	gh1219:all	5.038	624292438	4	1	1	0
+stacked	4	gh1219:overlap	5.006	624385566	4	1	1	0
+stacked	4	gh1219:combined	4.962	624385610	4	1	1	0
+stacked	4	gh1219:all	4.691	624292438	4	1	1	0
+stacked	5	gh1219:overlap	4.841	624385566	4	1	1	0
+stacked	5	gh1219:combined	4.983	624385610	4	1	1	0
+stacked	5	gh1219:all	4.701	624292438	4	1	1	0

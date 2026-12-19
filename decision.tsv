@@ -1,0 +1,14 @@
+id	hypothesis	change	before	after	delta	tests	verdict	note	evidence
+00	Fresh containers repeat compiler work	Trace baseline twice in one container	15.032s	5.380s	9.652s saved	4 packages, lint and consumer passed	diagnostic	Go build took 7.73s on the first run. Use fresh containers throughout.	profile.log
+01	Save compiler work before copying sources	Precompile Go dependencies on Bookworm	17.964s	9.069s	49.5% faster	5/5 passed	kept	Every pair faster. Adds 113.8 MB to offset with a smaller base.	runs.tsv
+02	Use existing module downloads in the consumer	Add a file proxy and seed dependency checksums	9.069s	8.209s	9.5% faster	5/5 passed	kept	Faster in four pairs. Fresh module cache also worked without a network.	runs.tsv
+03	Cut the warm image footprint	Debian slim with a copied Go toolchain	9.069s	9.865s	8.8% slower	5/5 passed	reverted	764.9 MB but slower in four pairs and needs two Debian bases.	runs.tsv
+04	Cut the image footprint while keeping Go and Redis 7	Go Alpine plus Redis Alpine binaries on reuse	8.209s	8.470s	3.2% slower	5/5 passed	kept	624.4 MB vs 976.7 MB. Median difference within variation. No speed claim for this change.	runs.tsv
+05	Overlap test time with an independent program	Run the isolated consumer alongside Go tests	7.943s	5.868s	26.1% faster	5/5 passed	kept	All pairs faster. Check each failure separately on the final image.	refine.tsv
+06	Serve version metadata locally	Write the synthetic module version list	7.943s	7.007s	11.8% faster	5/5 passed	candidate	Measure the remaining effect alongside Go tests.	refine.tsv
+07	Share build keys across temporary paths	Enable trimpath for Go and the consumer	7.943s	6.228s	21.6% faster	5/5 passed	candidate	Check whether the gain survives overlapping work and offsets changed debug paths.	refine.tsv
+08	Check 06 with concurrent tests	Serve version list while tests run	5.006s	4.983s	0.5% faster	5/5 passed	kept	Within timing noise here. Removed all three public metadata requests and improved the isolated run in 06.	stacked.tsv, proxy.log
+09	Check 07 with concurrent tests	Add trimpath after 08	4.983s	4.780s	4.1% faster	5/5 passed	reverted	Small change with overlapping ranges. Preserve source paths for debugging.	stacked.tsv
+10	Check clean builds and source edits	Disable layer cache once with base images present	14.281s	26.098s	11.817s longer	Edited Go test passed	diagnostic	Single observations include package downloads. A source edit reused the dependency layer.	build-checks.log
+11	Confirm the selected changes	Time independent clean builds of original and final images	11.885s	4.821s	59.4% faster	10/10 passed	kept	Five alternating pairs. Uncompressed image fell from 862.2 to 624.4 MB.	confirm.tsv
+12	Verify sandbox checks after overlapping work	Run offline with Redis, a read-only checkout, injected failures and the Go race detector	n/a	n/a	n/a	All passed	verified	Both injected failures returned errors. No Redis test skipped in the verbose run.	verification.log
