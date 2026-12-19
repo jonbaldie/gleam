@@ -32,21 +32,22 @@ As a shared cache, Gleam will not reuse a response for a request carrying an `Au
 
 ## Develop in Docker
 
-You need Docker and internet access. From the repository root, run both commands.
+The build needs internet access. Run both commands from the repository root.
 
 ```sh
 docker build -f dev.Dockerfile -t gleam-dev .
 docker run --rm gleam-dev
 ```
 
-The image includes a copy of the source in `/workspace`. Its default command,
-`./scripts/test-dev.sh`, builds Gleam, runs the pinned linter, and tests all
-packages against a temporary Redis server inside the container. It also tests
-the local module from a separate Go program. This last check downloads
-dependencies into a fresh cache on each run.
+The image compiles common Go dependencies before it copies the source into
+`/workspace`. Its default command, `./scripts/test-dev.sh`, builds Gleam, runs
+the pinned linter, and tests all packages against a temporary Redis server.
+A separate Go program imports the local module into a fresh module cache.
+It checks the image's downloads against `go.sum`. You can run the checks
+offline with `docker run --rm --network none gleam-dev`.
 
 To test local edits without a rebuild, mount the repository read-only.
-Rebuild the image when you change the tools or their versions.
+Rebuild the image when you change tools or dependencies.
 
 ```sh
 docker run --rm -v "$PWD:/workspace:ro" gleam-dev
