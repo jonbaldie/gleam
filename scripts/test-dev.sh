@@ -22,5 +22,9 @@ for attempt in {1..50}; do
     sleep 0.1
 done
 
-GLEAM_TEST_REDIS_URL=redis://127.0.0.1:6379/0 go test -count=1 ./...
-TMPDIR=/tmp bash scripts/test-module-consumer.sh
+TMPDIR=/tmp bash scripts/test-module-consumer.sh &
+consumer_pid=$!
+test_status=0
+GLEAM_TEST_REDIS_URL=redis://127.0.0.1:6379/0 go test -count=1 ./... || test_status=$?
+wait "$consumer_pid"
+exit "$test_status"
