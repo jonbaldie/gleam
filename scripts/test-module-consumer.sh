@@ -33,15 +33,18 @@ else:
 with zipfile.ZipFile(proxy / f'{version}.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
     for name in filter(None, files):
         archive.write(root / name, prefix + name)
+(proxy / 'list').write_text(version + '\n')
 (proxy / f'{version}.mod').write_bytes((root / 'go.mod').read_bytes())
 (proxy / f'{version}.info').write_text('{"Version":"v0.0.0","Time":"2026-01-01T00:00:00Z"}')
 PY
 
 cd "$tmp/consumer"
 PATH="$(go env GOROOT)/bin:$PATH"
+downloads="$(go env GOMODCACHE)/cache/download"
 export GOTOOLCHAIN=local GOMODCACHE="$tmp/modcache"
-export GOWORK=off GOPROXY="file://$tmp/proxy,https://proxy.golang.org" GONOSUMDB=github.com/jonbaldie/gleam
+export GOWORK=off GOPROXY="file://$tmp/proxy,file://$downloads,https://proxy.golang.org" GONOSUMDB=github.com/jonbaldie/gleam
 go mod init example.com/gleam-consumer
+cp "$root/go.sum" .
 GOFLAGS=-mod=mod go get github.com/jonbaldie/gleam@v0.0.0
 cat > main.go <<'GO'
 package main
