@@ -16,9 +16,20 @@ root = pathlib.Path(os.environ['ROOT'])
 proxy = pathlib.Path(os.environ['PROXY_DIR'])
 version = 'v0.0.0'
 prefix = f'github.com/jonbaldie/gleam@{version}/'
-files = subprocess.check_output(
-    ['git', '-C', str(root), 'ls-files', '-z', '--', '*.go', 'go.mod', 'go.sum', 'LICENSE']
-).decode().split('\0')
+metadata = ['go.mod', 'go.sum', 'LICENSE']
+if (root / '.git').exists() and subprocess.run(
+    ['git', '-C', root, 'rev-parse', '--git-dir'],
+    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+).returncode == 0:
+    files = subprocess.check_output(
+        ['git', '-C', root, 'ls-files', '-z', '--', '*.go', *metadata]
+    ).decode().split('\0')
+else:
+    files = metadata + [
+        str(path.relative_to(root)) for path in root.rglob('*.go')
+        if path.is_file() and not path.is_symlink()
+        and not any(part.startswith('.') for part in path.relative_to(root).parts)
+    ]
 with zipfile.ZipFile(proxy / f'{version}.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
     for name in filter(None, files):
         archive.write(root / name, prefix + name)
@@ -27,7 +38,8 @@ with zipfile.ZipFile(proxy / f'{version}.zip', 'w', zipfile.ZIP_DEFLATED) as arc
 PY
 
 cd "$tmp/consumer"
-export PATH="$(go env GOROOT)/bin:$PATH" GOTOOLCHAIN=local GOMODCACHE="$tmp/modcache"
+PATH="$(go env GOROOT)/bin:$PATH"
+export GOTOOLCHAIN=local GOMODCACHE="$tmp/modcache"
 export GOWORK=off GOPROXY="file://$tmp/proxy,https://proxy.golang.org" GONOSUMDB=github.com/jonbaldie/gleam
 go mod init example.com/gleam-consumer
 GOFLAGS=-mod=mod go get github.com/jonbaldie/gleam@v0.0.0
