@@ -14,7 +14,8 @@ USER gleam
 ENV GOPATH=/home/gleam/go GOWORK=off GOTOOLCHAIN=local GOFLAGS=-buildvcs=false
 ENV PATH="${GOPATH}/bin:${PATH}"
 COPY --chown=gleam:gleam go.mod go.sum ./
-RUN go mod download
+RUN go mod download \
+    && go build net/http/httptest net/http/httputil testing github.com/go-redis/redis/v8
 
 COPY --chown=gleam:gleam . .
 CMD ["./scripts/test-dev.sh"]
