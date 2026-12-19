@@ -33,6 +33,7 @@ else:
 with zipfile.ZipFile(proxy / f'{version}.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
     for name in filter(None, files):
         archive.write(root / name, prefix + name)
+(proxy / 'list').write_text(version + '\n')
 (proxy / f'{version}.mod').write_bytes((root / 'go.mod').read_bytes())
 (proxy / f'{version}.info').write_text('{"Version":"v0.0.0","Time":"2026-01-01T00:00:00Z"}')
 PY
