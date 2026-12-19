@@ -1,0 +1,48 @@
+Gleam development image   /   Linux arm64
+
+Source snapshot without Git metadata or mounts
+$ docker build -f dev.Dockerfile -t gleam-dev-verified-1219 .
+$ docker run --rm gleam-dev-verified-1219
+0 issues.
+ok      github.com/jonbaldie/gleam  0.090s
+ok      github.com/jonbaldie/gleam/cache    1.521s
+ok      github.com/jonbaldie/gleam/cachepolicy  0.035s
+ok      github.com/jonbaldie/gleam/proxy    0.116s
+external consumer: two responses, one origin call
+
+Checkout owned by a different user   /   selected verbose output
+GOFLAGS=-buildvcs=false
+--- PASS: TestRedisFormatLargeMetadataFallsBackToLegacy (0.19s)
+--- PASS: TestRedisCacheRoundTripAndInvalidation (1.21s)
+--- PASS: TestRedisMetadataExpiryAndCorruption (0.09s)
+--- PASS: TestRedisConcurrentReplacementReturnsWholeRepresentation (0.05s)
+--- PASS: TestRedisMetadataLegacyOverwrite (0.00s)
+--- PASS: TestRedisMetadataScriptOnlyReadsMetadataRanges (0.01s)
+--- PASS: TestRedisConditionalHitDoesNotTransferBody (0.10s)
+--- PASS: TestRedisMetadataRespectsVaryAndAuthorization (0.00s)
+Redis stopped after the test run.
+
+Full output of the default command
+0 issues.
+2218:C 19 Dec 2026 16:50:51.704 # oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+2218:C 19 Dec 2026 16:50:51.705 # Redis version=7.0.15, bits=64, commit=00000000, modified=0, pid=2218, just started
+2218:C 19 Dec 2026 16:50:51.705 # Configuration loaded
+2218:M 19 Dec 2026 16:50:51.705 # Server initialized
+ok  	github.com/jonbaldie/gleam	0.090s
+ok  	github.com/jonbaldie/gleam/cache	1.521s
+ok  	github.com/jonbaldie/gleam/cachepolicy	0.035s
+?   	github.com/jonbaldie/gleam/docs/exploratory-testing/evidence/2026-10-03	[no test files]
+ok  	github.com/jonbaldie/gleam/proxy	0.116s
+go: creating new go.mod: module example.com/gleam-consumer
+go: downloading github.com/jonbaldie/gleam v0.0.0
+go: downloading github.com/go-redis/redis/v8 v8.11.5
+go: downloading github.com/cespare/xxhash/v2 v2.1.2
+go: downloading github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f
+go: added github.com/cespare/xxhash/v2 v2.1.2
+go: added github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f
+go: added github.com/go-redis/redis/v8 v8.11.5
+go: added github.com/jonbaldie/gleam v0.0.0
+external consumer: two responses, one origin call
+2218:signal-handler (1797699072) Received SIGTERM scheduling shutdown...
+2218:M 19 Dec 2026 16:51:12.572 # User requested shutdown...
+2218:M 19 Dec 2026 16:51:12.573 # Redis is now ready to exit, bye bye...
