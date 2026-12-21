@@ -346,7 +346,6 @@ func serveCachedItem(w http.ResponseWriter, r *http.Request, item *cache.CacheIt
 
 func writeCachedItem(w http.ResponseWriter, item *cache.CacheItem) {
 	copyCachedHeaders(w, item)
-	dedupeTrailerDeclarations(w.Header())
 	announceCachedTrailers(w, item)
 
 	w.WriteHeader(item.Status)
@@ -357,29 +356,6 @@ func writeCachedItem(w http.ResponseWriter, item *cache.CacheItem) {
 			w.Header().Add(key, value)
 		}
 	}
-}
-
-func dedupeTrailerDeclarations(header http.Header) {
-	raw := header.Values("Trailer")
-	if len(raw) == 0 {
-		return
-	}
-	tokens := commaSeparatedHeaderValues(raw)
-	if len(tokens) == 0 {
-		header.Del("Trailer")
-		return
-	}
-	seen := make(map[string]struct{}, len(tokens))
-	unique := make([]string, 0, len(tokens))
-	for _, token := range tokens {
-		canonical := http.CanonicalHeaderKey(token)
-		if _, found := seen[canonical]; found {
-			continue
-		}
-		seen[canonical] = struct{}{}
-		unique = append(unique, token)
-	}
-	header.Set("Trailer", strings.Join(unique, ", "))
 }
 
 func writeCachedNotModified(w http.ResponseWriter, item *cache.CacheItem) {
@@ -402,20 +378,32 @@ func copyCachedHeaders(w http.ResponseWriter, item *cache.CacheItem) {
 }
 
 func announceCachedTrailers(w http.ResponseWriter, item *cache.CacheItem) {
-	for name := range item.Trailer {
-		if !headerContainsToken(w.Header().Values("Trailer"), name) {
-			w.Header().Add("Trailer", name)
-		}
+	raw := w.Header().Values("Trailer")
+	if len(raw) == 0 && len(item.Trailer) == 0 {
+		return
 	}
+	seen := make(map[string]struct{}, len(item.Trailer))
+	announced := make([]string, 0, len(item.Trailer))
+	for _, token := range commaSeparatedHeaderValues(raw) {
+		announced = appendUniqueTrailerToken(announced, seen, token)
+	}
+	for name := range item.Trailer {
+		announced = appendUniqueTrailerToken(announced, seen, name)
+	}
+	if len(announced) == 0 {
+		w.Header().Del("Trailer")
+		return
+	}
+	w.Header().Set("Trailer", strings.Join(announced, ", "))
 }
 
-func headerContainsToken(values []string, token string) bool {
-	for _, value := range commaSeparatedHeaderValues(values) {
-		if strings.EqualFold(value, token) {
-			return true
-		}
+func appendUniqueTrailerToken(dst []string, seen map[string]struct{}, token string) []string {
+	canonical := http.CanonicalHeaderKey(token)
+	if _, found := seen[canonical]; found {
+		return dst
 	}
-	return false
+	seen[canonical] = struct{}{}
+	return append(dst, token)
 }
 
 func commaSeparatedHeaderValues(values []string) []string {
