@@ -48,12 +48,7 @@ func responseIsCacheable(status int, header http.Header, varyHeaders []string) b
 	if len(header.Values("Set-Cookie")) > 0 {
 		return false
 	}
-	for _, token := range commaSeparatedHeaderValues(header.Values("Vary")) {
-		if token == "*" || !containsHeaderName(varyHeaders, token) {
-			return false
-		}
-	}
-	return true
+	return varyHeadersAllowed(header.Values("Vary"), varyHeaders)
 }
 
 func responseStatusAllowsStorage(status int, header http.Header) bool {
@@ -101,11 +96,22 @@ func cacheControlForbidsSharedCacheStorage(header http.Header) bool {
 		cacheControlHasDirective(header, "private")
 }
 
-func containsHeaderName(headers []string, target string) bool {
-	for _, h := range headers {
-		if strings.EqualFold(strings.TrimSpace(h), target) {
-			return true
+func varyHeadersAllowed(varyValues, varyHeaders []string) bool {
+	tokens := commaSeparatedHeaderValues(varyValues)
+	if len(tokens) == 0 {
+		return true
+	}
+	allowed := make(map[string]struct{}, len(varyHeaders))
+	for _, h := range varyHeaders {
+		allowed[strings.ToLower(strings.TrimSpace(h))] = struct{}{}
+	}
+	for _, token := range tokens {
+		if token == "*" {
+			return false
+		}
+		if _, found := allowed[strings.ToLower(token)]; !found {
+			return false
 		}
 	}
-	return false
+	return true
 }
