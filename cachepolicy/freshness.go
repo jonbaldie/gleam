@@ -45,11 +45,12 @@ func CurrentAge(header http.Header, storedAt time.Time, now time.Time) uint64 {
 }
 
 func responseFreshnessLifetime(header http.Header, receivedAt time.Time) (time.Duration, bool) {
-	if freshness, found := cacheControlAge(header, "s-maxage"); found {
-		return freshness, true
+	cc := parseCacheControl(header)
+	if cc.hasSMaxAge {
+		return cc.sMaxAge, true
 	}
-	if freshness, found := cacheControlAge(header, "max-age"); found {
-		return freshness, true
+	if cc.hasMaxAge {
+		return cc.maxAge, true
 	}
 
 	if len(header.Values("Expires")) > 0 {

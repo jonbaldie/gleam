@@ -10,14 +10,14 @@ import (
 // section 5.2.1.5); no-cache demands revalidation this cache does not perform;
 // upgrades and ranges are not interchangeable with a full GET.
 func ShouldBypass(r *http.Request) bool {
-	return cacheControlHasDirective(r.Header, "no-store") || isUpgradeRequest(r) ||
-		cacheControlHasDirective(r.Header, "no-cache") || requestHasRange(r)
+	cc := parseCacheControl(r.Header)
+	return cc.noStore || isUpgradeRequest(r) || cc.noCache || requestHasRange(r)
 }
 
 // OnlyIfCached reports whether the request asks to be answered from storage or
 // not at all (RFC 9111 section 5.2.1.7).
 func OnlyIfCached(r *http.Request) bool {
-	return cacheControlHasDirective(r.Header, "only-if-cached")
+	return parseCacheControl(r.Header).onlyIfCached
 }
 
 // IsAuthenticated reports whether the request carries Authorization
