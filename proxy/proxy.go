@@ -299,27 +299,38 @@ func (w *cacheResponseWriter) cachedTrailer() http.Header {
 	}
 
 	trailers := http.Header{}
-	for _, name := range commaSeparatedHeaderValues(w.cachedHeader.Values("Trailer")) {
-		for _, value := range w.ResponseWriter.Header().Values(name) {
-			trailers.Add(name, value)
-		}
-	}
-	for key, values := range w.ResponseWriter.Header() {
-		if !strings.HasPrefix(key, http.TrailerPrefix) {
-			continue
-		}
-		name := strings.TrimPrefix(key, http.TrailerPrefix)
-		if name == "" {
-			continue
-		}
-		for _, value := range values {
-			trailers.Add(name, value)
-		}
-	}
+	addAnnouncedTrailers(trailers, w.cachedHeader.Values("Trailer"), w.ResponseWriter.Header())
+	addPrefixedTrailers(trailers, w.ResponseWriter.Header())
 	if len(trailers) == 0 {
 		return nil
 	}
 	return trailers
+}
+
+func addAnnouncedTrailers(dst http.Header, trailerNames []string, src http.Header) {
+	seen := make(map[string]struct{})
+	for _, name := range commaSeparatedHeaderValues(trailerNames) {
+		canonical := http.CanonicalHeaderKey(name)
+		if _, found := seen[canonical]; found {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		for _, value := range src.Values(canonical) {
+			dst.Add(canonical, value)
+		}
+	}
+}
+
+func addPrefixedTrailers(dst, src http.Header) {
+	for key, values := range src {
+		name, ok := strings.CutPrefix(key, http.TrailerPrefix)
+		if !ok || name == "" {
+			continue
+		}
+		for _, value := range values {
+			dst.Add(name, value)
+		}
+	}
 }
 
 // serveCachedItem answers a GET from a cache entry, evaluating the request's
@@ -335,6 +346,7 @@ func serveCachedItem(w http.ResponseWriter, r *http.Request, item *cache.CacheIt
 
 func writeCachedItem(w http.ResponseWriter, item *cache.CacheItem) {
 	copyCachedHeaders(w, item)
+	dedupeTrailerDeclarations(w.Header())
 	announceCachedTrailers(w, item)
 
 	w.WriteHeader(item.Status)
@@ -345,6 +357,29 @@ func writeCachedItem(w http.ResponseWriter, item *cache.CacheItem) {
 			w.Header().Add(key, value)
 		}
 	}
+}
+
+func dedupeTrailerDeclarations(header http.Header) {
+	raw := header.Values("Trailer")
+	if len(raw) == 0 {
+		return
+	}
+	tokens := commaSeparatedHeaderValues(raw)
+	if len(tokens) == 0 {
+		header.Del("Trailer")
+		return
+	}
+	seen := make(map[string]struct{}, len(tokens))
+	unique := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		canonical := http.CanonicalHeaderKey(token)
+		if _, found := seen[canonical]; found {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		unique = append(unique, token)
+	}
+	header.Set("Trailer", strings.Join(unique, ", "))
 }
 
 func writeCachedNotModified(w http.ResponseWriter, item *cache.CacheItem) {
