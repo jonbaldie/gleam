@@ -11,7 +11,11 @@ import (
 // response to an authenticated request is only stored when it explicitly
 // permits shared reuse (RFC 9111 section 3.5).
 func CanStoreResponse(status int, header http.Header, varyHeaders []string, authenticated bool) bool {
-	return responseIsCacheable(status, header, varyHeaders) && CanReuse(header, authenticated)
+	if !StatusPermitsStorage(status) {
+		return false
+	}
+	cc := parseCacheControl(header)
+	return responseIsCacheable(status, header, cc, varyHeaders) && canReuse(cc, authenticated)
 }
 
 // StatusPermitsStorage reports whether some response header could make a
@@ -28,19 +32,18 @@ func CanReuse(header http.Header, authenticated bool) bool {
 	if !authenticated {
 		return true
 	}
-	if headerContainsToken(header.Values("Cache-Control"), "public") ||
-		headerContainsToken(header.Values("Cache-Control"), "must-revalidate") {
-		return true
-	}
-	_, hasSMaxAge := cacheControlAge(header, "s-maxage")
-	return hasSMaxAge
+	return canReuse(parseCacheControl(header), true)
 }
 
-func responseIsCacheable(status int, header http.Header, varyHeaders []string) bool {
-	if !responseStatusAllowsStorage(status, header) {
+func canReuse(cc parsedCacheControl, authenticated bool) bool {
+	return !authenticated || cc.public || cc.mustRevalidate || cc.hasSMaxAge
+}
+
+func responseIsCacheable(status int, header http.Header, cc parsedCacheControl, varyHeaders []string) bool {
+	if !isHeuristicallyCacheableStatus(status) && !responseHasExplicitCacheability(header, cc) {
 		return false
 	}
-	if cacheControlForbidsSharedCacheStorage(header) {
+	if cc.forbidsSharedStorage() {
 		return false
 	}
 	// In a shared cache, cookie-setting responses are user-specific: storing
@@ -49,15 +52,6 @@ func responseIsCacheable(status int, header http.Header, varyHeaders []string) b
 		return false
 	}
 	return varyHeadersAllowed(header.Values("Vary"), varyHeaders)
-}
-
-func responseStatusAllowsStorage(status int, header http.Header) bool {
-	if !StatusPermitsStorage(status) {
-		return false
-	}
-	// RFC 9111 section 3 permits storing a response only when it has an
-	// explicit cacheability directive or a heuristically cacheable status.
-	return isHeuristicallyCacheableStatus(status) || responseHasExplicitCacheability(header)
 }
 
 func isHeuristicallyCacheableStatus(status int) bool {
@@ -69,31 +63,8 @@ func isHeuristicallyCacheableStatus(status int) bool {
 	}
 }
 
-func responseHasExplicitCacheability(header http.Header) bool {
-	if headerContainsToken(header.Values("Cache-Control"), "public") {
-		return true
-	}
-	if _, found := cacheControlAge(header, "s-maxage"); found {
-		return true
-	}
-	if _, found := cacheControlAge(header, "max-age"); found {
-		return true
-	}
-	return len(header.Values("Expires")) > 0
-}
-
-// In a shared cache, private responses are user-specific: storing them risks
-// leaking one client's data to another.
-//
-// The qualified forms `private="X-User-Id"` and `no-cache="X-Secret"` (RFC 9111
-// sections 5.2.2.7 and 5.2.2.4) name fields a shared cache must not store or
-// must revalidate before reuse. Gleam serves hits without revalidation and
-// stores whole responses, so it takes the conservative fallback both sections
-// permit and declines to store the response at all.
-func cacheControlForbidsSharedCacheStorage(header http.Header) bool {
-	return cacheControlHasDirective(header, "no-store") ||
-		cacheControlHasDirective(header, "no-cache") ||
-		cacheControlHasDirective(header, "private")
+func responseHasExplicitCacheability(header http.Header, cc parsedCacheControl) bool {
+	return cc.public || cc.hasSMaxAge || cc.hasMaxAge || len(header.Values("Expires")) > 0
 }
 
 func varyHeadersAllowed(varyValues, varyHeaders []string) bool {

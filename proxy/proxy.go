@@ -221,13 +221,15 @@ func (w *statusResponseWriter) Flush() {
 
 type cacheResponseWriter struct {
 	http.ResponseWriter
-	buf           *bytes.Buffer
-	status        int
-	cachedHeader  http.Header
-	varyHeaders   []string
-	authenticated bool
-	capturing     bool
-	bodyDiscarded bool
+	buf             *bytes.Buffer
+	status          int
+	cachedHeader    http.Header
+	varyHeaders     []string
+	authenticated   bool
+	capturing       bool
+	storableChecked bool
+	storableResult  bool
+	bodyDiscarded   bool
 	// upstreamReturned records that the upstream finished serving without
 	// unwinding, and writeErr the failure of any forwarded body write. A
 	// response is only a complete representation when both agree the copy ran
@@ -242,6 +244,9 @@ func (w *cacheResponseWriter) copyComplete() bool {
 }
 
 func (w *cacheResponseWriter) storable() bool {
+	if w.storableChecked {
+		return w.storableResult
+	}
 	return cachepolicy.CanStoreResponse(w.status, w.cachedHeader, w.varyHeaders, w.authenticated)
 }
 
@@ -249,9 +254,12 @@ func (w *cacheResponseWriter) WriteHeader(status int) {
 	w.status = status
 	w.cachedHeader = cache.CloneHeader(w.ResponseWriter.Header())
 	if w.cachedHeader == nil {
+		w.storableChecked = false
 		w.capturing = cachepolicy.StatusPermitsStorage(status)
 	} else {
-		w.capturing = w.storable()
+		w.storableResult = cachepolicy.CanStoreResponse(w.status, w.cachedHeader, w.varyHeaders, w.authenticated)
+		w.storableChecked = true
+		w.capturing = w.storableResult
 	}
 	w.ResponseWriter.WriteHeader(status)
 }

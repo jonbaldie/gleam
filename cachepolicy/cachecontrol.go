@@ -7,24 +7,91 @@ import (
 	"time"
 )
 
+type parsedCacheControl struct {
+	noStore        bool
+	noCache        bool
+	private        bool
+	public         bool
+	mustRevalidate bool
+	onlyIfCached   bool
+	hasMaxAge      bool
+	maxAge         time.Duration
+	hasSMaxAge     bool
+	sMaxAge        time.Duration
+}
+
+func parseCacheControl(header http.Header) parsedCacheControl {
+	var cc parsedCacheControl
+	for _, value := range header.Values("Cache-Control") {
+		forEachCacheControlDirective(value, func(directive string) {
+			recordCacheControlDirective(&cc, directive)
+		})
+	}
+	return cc
+}
+
+func recordCacheControlDirective(cc *parsedCacheControl, directive string) {
+	name, argument, hasArgument := strings.Cut(directive, "=")
+	name = strings.TrimSpace(name)
+	recordCacheControlFlag(cc, name, hasArgument)
+	recordCacheControlFreshness(cc, name, argument, hasArgument)
+}
+
+func recordCacheControlFlag(cc *parsedCacheControl, name string, hasArgument bool) {
+	switch {
+	case strings.EqualFold(name, "no-store"):
+		cc.noStore = true
+	case strings.EqualFold(name, "no-cache"):
+		cc.noCache = true
+	case strings.EqualFold(name, "private"):
+		cc.private = true
+	case strings.EqualFold(name, "only-if-cached"):
+		cc.onlyIfCached = true
+	case !hasArgument && strings.EqualFold(name, "public"):
+		cc.public = true
+	case !hasArgument && strings.EqualFold(name, "must-revalidate"):
+		cc.mustRevalidate = true
+	}
+}
+
+func recordCacheControlFreshness(cc *parsedCacheControl, name, argument string, hasArgument bool) {
+	if strings.EqualFold(name, "s-maxage") && !cc.hasSMaxAge {
+		cc.hasSMaxAge = true
+		cc.sMaxAge = parseDirectiveAge(argument, hasArgument)
+		return
+	}
+	if strings.EqualFold(name, "max-age") && !cc.hasMaxAge {
+		cc.hasMaxAge = true
+		cc.maxAge = parseDirectiveAge(argument, hasArgument)
+	}
+}
+
+func parseDirectiveAge(argument string, hasArgument bool) time.Duration {
+	if !hasArgument {
+		return 0
+	}
+	age, ok := parseCacheControlAge(argument)
+	if !ok {
+		return 0
+	}
+	return age
+}
+
+func (cc parsedCacheControl) forbidsSharedStorage() bool {
+	return cc.noStore || cc.noCache || cc.private
+}
+
 // cacheControlAge reports the first occurrence of the target delta-seconds
 // directive. An invalid argument, such as a negative or non-integer value,
 // reports a zero age so the response is treated as stale (RFC 9111 section
 // 4.2.1).
 func cacheControlAge(header http.Header, target string) (time.Duration, bool) {
-	for _, directive := range cacheControlDirectives(header) {
-		name, argument, hasArgument := strings.Cut(directive, "=")
-		if !strings.EqualFold(strings.TrimSpace(name), target) {
-			continue
-		}
-		if !hasArgument {
-			return 0, true
-		}
-		age, ok := parseCacheControlAge(argument)
-		if !ok {
-			return 0, true
-		}
-		return age, true
+	cc := parseCacheControl(header)
+	if strings.EqualFold(target, "s-maxage") {
+		return cc.sMaxAge, cc.hasSMaxAge
+	}
+	if strings.EqualFold(target, "max-age") {
+		return cc.maxAge, cc.hasMaxAge
 	}
 	return 0, false
 }
@@ -41,34 +108,19 @@ func parseCacheControlAge(raw string) (time.Duration, bool) {
 	return saturatingSeconds(seconds), true
 }
 
-// cacheControlHasDirective reports whether the Cache-Control header carries
-// the named directive, whether bare (`private`) or qualified with an argument
-// (`private="X-User-Id"`).
-func cacheControlHasDirective(header http.Header, name string) bool {
-	for _, directive := range cacheControlDirectives(header) {
-		directiveName, _, _ := strings.Cut(directive, "=")
-		if strings.EqualFold(strings.TrimSpace(directiveName), name) {
-			return true
-		}
-	}
-	return false
-}
-
-// cacheControlDirectives splits the Cache-Control header into its directives.
-func cacheControlDirectives(header http.Header) []string {
-	var directives []string
-	for _, value := range header.Values("Cache-Control") {
-		directives = append(directives, splitCacheControlValue(value)...)
-	}
-	return directives
-}
-
 // splitCacheControlValue splits one Cache-Control field value on the commas
 // that separate directives. Unlike a plain comma split it leaves the commas
 // inside a quoted-string argument in place, so the field-name list in
 // `private="X-A, X-B"` stays with its directive (RFC 9111 section 5.2).
 func splitCacheControlValue(value string) []string {
 	var directives []string
+	forEachCacheControlDirective(value, func(directive string) {
+		directives = append(directives, directive)
+	})
+	return directives
+}
+
+func forEachCacheControlDirective(value string, fn func(string)) {
 	start := 0
 	inQuotes := false
 	escaped := false
@@ -81,18 +133,17 @@ func splitCacheControlValue(value string) []string {
 		case c == '"':
 			inQuotes = !inQuotes
 		case c == ',' && !inQuotes:
-			directives = appendDirective(directives, value[start:i])
+			emitDirective(value[start:i], fn)
 			start = i + 1
 		}
 	}
-	return appendDirective(directives, value[start:])
+	emitDirective(value[start:], fn)
 }
 
-func appendDirective(directives []string, raw string) []string {
+func emitDirective(raw string, fn func(string)) {
 	if directive := strings.TrimSpace(raw); directive != "" {
-		return append(directives, directive)
+		fn(directive)
 	}
-	return directives
 }
 
 func headerContainsToken(values []string, token string) bool {
