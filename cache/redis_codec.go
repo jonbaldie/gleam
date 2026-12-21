@@ -109,16 +109,26 @@ func encodeTo(w io.Writer, item CacheItem) error {
 	return encodeTime(w, item.StoredAt)
 }
 
+const (
+	minHeaderEntryBytes = 8
+	minHeaderValueBytes = 4
+	maxPreallocEntries  = 256
+)
+
 // readCount reads a uint32 length/count prefix and rejects any value that
 // cannot be backed by the bytes remaining in r. Cache entries come from Redis
 // and may be corrupt or maliciously crafted; without this bound a prefix of
 // 0xFFFFFFFF would drive a multi-gigabyte allocation from a few input bytes.
 func readCount(r *bytes.Reader) (uint32, error) {
+	return readEntryCount(r, 1)
+}
+
+func readEntryCount(r *bytes.Reader, minEntryBytes int64) (uint32, error) {
 	var n uint32
 	if err := binary.Read(r, binary.LittleEndian, &n); err != nil {
 		return 0, err
 	}
-	if int64(n) > int64(r.Len()) {
+	if int64(n) > int64(r.Len())/minEntryBytes {
 		return 0, fmt.Errorf("cache item: prefix %d exceeds %d remaining bytes", n, r.Len())
 	}
 	return n, nil
@@ -149,27 +159,27 @@ func decodeStatus(r *bytes.Reader) (int, error) {
 }
 
 func decodeHeaderValues(r *bytes.Reader) ([]string, error) {
-	valuesLen, err := readCount(r)
+	valuesLen, err := readEntryCount(r, minHeaderValueBytes)
 	if err != nil {
 		return nil, err
 	}
-	values := make([]string, valuesLen)
+	values := make([]string, 0, min(int(valuesLen), maxPreallocEntries))
 	for j := uint32(0); j < valuesLen; j++ {
 		value, err := readSized(r)
 		if err != nil {
 			return nil, err
 		}
-		values[j] = string(value)
+		values = append(values, string(value))
 	}
 	return values, nil
 }
 
 func decodeHeaders(r *bytes.Reader) (http.Header, error) {
-	headerLen, err := readCount(r)
+	headerLen, err := readEntryCount(r, minHeaderEntryBytes)
 	if err != nil {
 		return nil, err
 	}
-	header := make(http.Header, headerLen)
+	header := make(http.Header, min(int(headerLen), maxPreallocEntries))
 	for i := uint32(0); i < headerLen; i++ {
 		key, err := readSized(r)
 		if err != nil {
