@@ -11,7 +11,26 @@
 !Dockerfile
 !dev.Dockerfile
 !dev.Dockerfile.dockerignore
+!scripts/
+scripts/*
 !scripts/*.sh
+!scripts/*.py
+!scripts/tests/
+scripts/tests/*
+!scripts/tests/*.py
+!.claude/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/resume-from-pr/
+.claude/skills/resume-from-pr/*
+!.claude/skills/resume-from-pr/SKILL.md
+!.claude/skills/resume-from-pr/scripts/
+.claude/skills/resume-from-pr/scripts/*
+!.claude/skills/resume-from-pr/scripts/extract-pr.py
+!.claude/skills/resume-from-pr/tests/
+.claude/skills/resume-from-pr/tests/*
+!.claude/skills/resume-from-pr/tests/*.py
 
 **/.git
 **/.worktrees

@@ -188,3 +188,82 @@ func TestNewOriginReverseProxySendsOriginRequestsThroughTransport(t *testing.T) 
 		t.Fatalf("origin path = %q, want %q", originPath, "/via-transport")
 	}
 }
+
+func TestNewOriginReverseProxyPreservesForwardedClientAddress(t *testing.T) {
+	t.Parallel()
+	var forwardedFor string
+	var forwarded string
+	var forwardedHost string
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		forwardedFor = r.Header.Get("X-Forwarded-For")
+		forwarded = r.Header.Get("Forwarded")
+		forwardedHost = r.Header.Get("X-Forwarded-Host")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handler := NewOriginReverseProxy(testOriginURL, handlerTransport(origin))
+	request := httptest.NewRequest(http.MethodGet, "/forwarded", nil)
+	request.RemoteAddr = "192.0.2.1:1234"
+	request.Host = "attacker.example"
+	request.Header.Set("Forwarded", "host=attacker.example")
+
+	handler.ServeHTTP(httptest.NewRecorder(), request)
+
+	if want := "192.0.2.1"; forwardedFor != want {
+		t.Fatalf("X-Forwarded-For = %q, want %q", forwardedFor, want)
+	}
+	if forwardedHost != "" {
+		t.Fatalf("X-Forwarded-Host = %q, want empty", forwardedHost)
+	}
+	if forwarded != "" {
+		t.Fatalf("Forwarded = %q, want empty", forwarded)
+	}
+}
+
+func TestNewOriginReverseProxyPreservesRawQuery(t *testing.T) {
+	t.Parallel()
+	originURL, err := url.Parse("http://origin.internal:8081?from-origin=one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var query string
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handler := NewOriginReverseProxy(originURL, handlerTransport(origin))
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/resource?first=one;two&third=three%20four",
+		nil,
+	)
+
+	handler.ServeHTTP(httptest.NewRecorder(), request)
+
+	if want := "from-origin=one&first=one;two&third=three%20four"; query != want {
+		t.Fatalf("origin raw query = %q, want %q", query, want)
+	}
+}
+
+func TestNewOriginReverseProxyRejectsConnect(t *testing.T) {
+	transportCalls := 0
+	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		transportCalls++
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader("upstream")),
+			Request:    r,
+		}, nil
+	})
+	handler := NewOriginReverseProxy(testOriginURL, transport)
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodConnect, "http://origin.example:443", nil))
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("CONNECT status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+	if transportCalls != 0 {
+		t.Fatalf("CONNECT reached transport %d times, want 0", transportCalls)
+	}
+}

@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 go build ./...
 golangci-lint run --build-tags=gms_pure_go ./...
+python3 -m unittest discover -s scripts/tests -v
+python3 -m unittest discover -s .claude/skills/resume-from-pr/tests -v
 
 redis_dir=$(mktemp -d)
 redis-server --bind 127.0.0.1 --dir "$redis_dir" --save '' --appendonly no --loglevel warning &

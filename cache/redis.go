@@ -2,6 +2,9 @@ package cache
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"log"
 	"time"
 
@@ -17,7 +20,7 @@ type RedisCache struct {
 func NewRedisCache(redisURL string) (*RedisCache, error) {
 	opt, err := redis.ParseURL(redisURL)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("invalid Redis URL: malformed URL")
 	}
 	return &RedisCache{client: redis.NewClient(opt)}, nil
 }
@@ -30,11 +33,11 @@ func (r *RedisCache) Close() error {
 func (r *RedisCache) Set(key string, item CacheItem, ttl time.Duration) {
 	itemBytes, err := encodeRedisItem(item)
 	if err != nil {
-		log.Printf("failed to encode cache item for key %q: %v", key, err)
+		log.Printf("failed to encode cache item %s: %v", cacheKeyIdentifier(key), err)
 		return
 	}
 	if err := r.client.Set(context.Background(), key, itemBytes, ttl).Err(); err != nil {
-		log.Printf("failed to write cache item for key %q: %v", key, err)
+		log.Printf("failed to write cache item %s: %v", cacheKeyIdentifier(key), err)
 	}
 }
 
@@ -91,7 +94,7 @@ func (r *RedisCache) InvalidatePrefix(prefix string) {
 	for {
 		keys, next, err := r.client.Scan(ctx, cursor, "", 100).Result()
 		if err != nil {
-			log.Printf("failed to enumerate cache keys to invalidate %q: %v", prefix, err)
+			log.Printf("failed to enumerate cache keys to invalidate %s: %v", cacheKeyIdentifier(prefix), err)
 			return
 		}
 		for _, key := range keys {
@@ -108,6 +111,11 @@ func (r *RedisCache) InvalidatePrefix(prefix string) {
 		return
 	}
 	if err := r.client.Del(ctx, toDelete...).Err(); err != nil {
-		log.Printf("failed to invalidate %d cache entries for %q: %v", len(toDelete), prefix, err)
+		log.Printf("failed to invalidate %d cache entries for %s: %v", len(toDelete), cacheKeyIdentifier(prefix), err)
 	}
+}
+
+func cacheKeyIdentifier(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return "key-id=" + hex.EncodeToString(sum[:8])
 }

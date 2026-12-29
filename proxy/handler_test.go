@@ -57,6 +57,25 @@ func TestNewHandlerForwardsNonGETToInProcessUpstreamAndInvalidates(t *testing.T)
 	}
 }
 
+func TestNewHandlerRejectsConnectWithoutCallingUpstream(t *testing.T) {
+	var upstreamCalls int
+	upstream := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalls++
+		w.WriteHeader(http.StatusOK)
+	})
+	handler := NewHandler(upstream, newTestCache(t), time.Minute, nil)
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodConnect, "http://origin.example:443", nil))
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("CONNECT status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+	if upstreamCalls != 0 {
+		t.Fatalf("CONNECT reached upstream %d times, want 0", upstreamCalls)
+	}
+}
+
 func TestNewHandlerDelegatesHijackToClientWriter(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		t.Run(method, func(t *testing.T) {

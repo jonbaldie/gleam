@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"github.com/jonbaldie/gleam/cache"
 	"log"
@@ -252,6 +251,50 @@ func TestParseOriginURLRejectsMissingScheme(t *testing.T) {
 	}
 }
 
+func TestParseOriginURLRejectsMissingHostname(t *testing.T) {
+	if _, err := parseOriginURL("http://:80"); err == nil {
+		t.Fatal("expected an origin with no hostname to fail")
+	}
+}
+
+func TestParseOriginURLRejectsInvalidPortRange(t *testing.T) {
+	for _, raw := range []string{
+		"http://example.com:0",
+		"http://example.com:65536",
+	} {
+		t.Run(raw, func(t *testing.T) {
+			if _, err := parseOriginURL(raw); err == nil {
+				t.Fatalf("expected invalid origin port %q to fail", raw)
+			}
+		})
+	}
+}
+
+func TestOriginLogValueRedactsSensitiveComponents(t *testing.T) {
+	origin, err := url.Parse("https://user:password@example.com/private/path?token=secret#fragment")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := originLogValue(origin), "https://example.com"; got != want {
+		t.Fatalf("originLogValue() = %q, want %q", got, want)
+	}
+}
+
+func TestParseOriginURLErrorsDoNotExposeInput(t *testing.T) {
+	const raw = "https://user:password@example.com/%gh?token=secret"
+
+	_, err := parseOriginURL(raw)
+	if err == nil {
+		t.Fatal("expected malformed origin URL to fail")
+	}
+	for _, secret := range []string{raw, "password", "token=secret"} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("error exposed %q: %v", secret, err)
+		}
+	}
+}
+
 func TestSimpleCacheStoresAndReturnsHeaders(t *testing.T) {
 	c := cache.NewMemoryCache()
 	t.Cleanup(c.Close)
@@ -324,17 +367,6 @@ func TestLoadConfigFromEnvAcceptsTTLMinutesOf1(t *testing.T) {
 	}
 	if config.TTL != time.Minute {
 		t.Errorf("expected TTL 1m, got %v", config.TTL)
-	}
-}
-
-func TestParseOriginURLWrapsUnderlyingParseError(t *testing.T) {
-	_, err := parseOriginURL("https://example.com/\tbad")
-	if err == nil {
-		t.Skip("url.Parse accepted this input on this Go version; skipping wrap test")
-	}
-	var urlErr *url.Error
-	if !errors.As(err, &urlErr) {
-		t.Errorf("expected error to wrap *url.Error (%%w), errors.As returned false; got: %v", err)
 	}
 }
 

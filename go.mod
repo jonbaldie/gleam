@@ -1,6 +1,6 @@
 module github.com/jonbaldie/gleam
 
-go 1.25.13
+go 1.26.12
 
 require github.com/go-redis/redis/v8 v8.11.5
 
