@@ -1,10 +1,10 @@
-FROM golang:1.25.13-alpine
+FROM golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe
 
 RUN apk add --no-cache bash curl gcc git musl-dev python3 \
     && adduser -D -s /bin/bash gleam \
     && install -d -o gleam -g gleam /workspace
 
-COPY --from=redis:7-alpine /usr/local/bin/redis-server /usr/local/bin/redis-cli /usr/local/bin/
+COPY --from=redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe /usr/local/bin/redis-server /usr/local/bin/redis-cli /usr/local/bin/
 
 WORKDIR /workspace
 COPY --chown=gleam:gleam scripts/install-golangci-lint.sh scripts/

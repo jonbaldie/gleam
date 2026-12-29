@@ -80,7 +80,7 @@ func validateCacheConfig(cacheType, redisURL string) error {
 	}
 	if cacheType == "redis" {
 		if _, err := redis.ParseURL(redisURL); err != nil {
-			return fmt.Errorf("invalid REDIS_URL: %w", err)
+			return fmt.Errorf("invalid REDIS_URL: malformed URL")
 		}
 	}
 	return nil
@@ -89,15 +89,28 @@ func validateCacheConfig(cacheType, redisURL string) error {
 func parseOriginURL(raw string) (*url.URL, error) {
 	origin, err := url.Parse(raw)
 	if err != nil {
-		return nil, fmt.Errorf("invalid ORIGIN_URL %q: %w", raw, err)
+		return nil, fmt.Errorf("invalid ORIGIN_URL: malformed URL")
 	}
 	if origin.Scheme != "http" && origin.Scheme != "https" {
-		return nil, fmt.Errorf("invalid ORIGIN_URL %q: must include http or https scheme", raw)
+		return nil, fmt.Errorf("invalid ORIGIN_URL: must include http or https scheme")
 	}
-	if origin.Host == "" {
-		return nil, fmt.Errorf("invalid ORIGIN_URL %q: host is required", raw)
+	if origin.Hostname() == "" {
+		return nil, fmt.Errorf("invalid ORIGIN_URL: host is required")
+	}
+	if rawPort := origin.Port(); rawPort != "" {
+		port, err := strconv.Atoi(rawPort)
+		if err != nil || port < 1 || port > 65535 {
+			return nil, fmt.Errorf("invalid ORIGIN_URL: port must be between 1 and 65535")
+		}
 	}
 	return origin, nil
+}
+
+func originLogValue(origin *url.URL) string {
+	if origin == nil {
+		return ""
+	}
+	return (&url.URL{Scheme: origin.Scheme, Host: origin.Host}).String()
 }
 
 func getenv(key, fallback string) string {
@@ -124,7 +137,7 @@ func main() {
 func run() error {
 	config := loadConfig()
 
-	log.Printf("Gleam started with Origin: %s, TTL: %v, Port: %s", config.OriginURL, config.TTL, config.Port)
+	log.Printf("Gleam started with Origin: %s, TTL: %v, Port: %s", originLogValue(config.Origin), config.TTL, config.Port)
 
 	var c cache.Cache
 

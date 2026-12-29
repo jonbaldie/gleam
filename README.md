@@ -76,13 +76,34 @@ Verified install/runtime path in a fresh environment:
 
 ```bash
 ./scripts/install-golangci-lint.sh
-GOTOOLCHAIN=go1.25.13 ./bin/golangci-lint run --build-tags=gms_pure_go ./...
+./bin/golangci-lint run --build-tags=gms_pure_go ./...
 ```
 
 Notes:
 
 - `./scripts/install-golangci-lint.sh` downloads the pinned `v2.13.2` release tarball directly from the golangci-lint releases page instead of piping a mutable installer script from `HEAD`.
-- Running the installed binary with `GOTOOLCHAIN=go1.25.13` keeps its analysis target aligned with the module's patched Go toolchain.
+- The installer verifies the downloaded archive against a platform-specific SHA-256 digest before extracting or executing it.
+- Running the installed binary uses the patched Go `1.26.12` toolchain selected by `go.mod`.
+
+## Security checks
+
+Run the advisory-backed source vulnerability scan and focused security
+regression tests locally:
+
+```bash
+go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -mode=source ./...
+python3 -m unittest discover -s scripts/tests -v
+```
+
+CI actions are pinned to immutable commit IDs, installed Go tools are pinned to
+versions, and the golangci-lint installer verifies the official release archive
+against a platform-specific SHA-256 digest before executing it. Docker Hub
+publishing runs in a fresh job only after the quality gates pass.
+
+Gleam rejects HTTP `CONNECT` requests because it proxies ordinary origin
+requests rather than serving as a tunnel. Origin startup errors and logs omit
+credentials, paths, and query values. Redis error logs correlate entries with a
+one-way cache-key identifier instead of logging request URIs.
 
 ## Docker
 

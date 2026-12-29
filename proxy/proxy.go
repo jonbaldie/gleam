@@ -32,14 +32,14 @@ func NewWithVaryHeaders(origin *url.URL, c cache.Cache, ttl time.Duration, varyH
 // in-process handler. Hijack and Flush on the writers it receives delegate to
 // the client's writer.
 func NewHandler(upstream http.Handler, c cache.Cache, ttl time.Duration, varyHeaders []string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return rejectConnect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			serveGet(upstream, c, w, r, varyHeaders, ttl)
 			return
 		}
 
 		serveNonGet(upstream, c, w, r)
-	})
+	}))
 }
 
 // NewOriginReverseProxy is the standard upstream adapter for NewHandler: a
@@ -47,16 +47,36 @@ func NewHandler(upstream http.Handler, c cache.Cache, ttl time.Duration, varyHea
 // transport, so callers can set TLS, timeouts or connection pooling; a nil
 // transport uses http.DefaultTransport.
 func NewOriginReverseProxy(origin *url.URL, transport http.RoundTripper) http.Handler {
-	p := httputil.NewSingleHostReverseProxy(origin)
-	p.Transport = transport
-	director := p.Director
-	p.Director = func(req *http.Request) {
-		director(req)
-		// NewSingleHostReverseProxy preserves Host. Set it on the forwarded
-		// copy so cache keys and invalidation keep using the inbound Host.
-		req.Host = origin.Host
+	p := &httputil.ReverseProxy{
+		Rewrite: func(request *httputil.ProxyRequest) {
+			rawQuery := request.In.URL.RawQuery
+			request.SetURL(origin)
+			request.Out.URL.RawQuery = rawQueryWithOrigin(origin.RawQuery, rawQuery)
+			request.SetXForwarded()
+			request.Out.Header.Del("Forwarded")
+			request.Out.Header.Del("X-Forwarded-Host")
+			request.Out.Host = origin.Host
+		},
 	}
-	return p
+	p.Transport = transport
+	return rejectConnect(p)
+}
+
+func rawQueryWithOrigin(originQuery, requestQuery string) string {
+	if originQuery == "" || requestQuery == "" {
+		return originQuery + requestQuery
+	}
+	return originQuery + "&" + requestQuery
+}
+
+func rejectConnect(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodConnect {
+			http.Error(w, "CONNECT is not supported", http.StatusMethodNotAllowed)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // serveGet answers a GET from the cache when possible, and otherwise forwards

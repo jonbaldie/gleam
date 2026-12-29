@@ -13,16 +13,18 @@ jobs:
     name: Enforce A+ grade
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
 
       - name: Install tools
         run: |
-          go install github.com/fzipp/gocyclo/cmd/gocyclo@latest
-          go install github.com/gordonklaus/ineffassign@latest
+          go install github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0
+          go install github.com/gordonklaus/ineffassign@v0.2.0
 
       - name: Score (must be > 90% for A+)
         run: |
