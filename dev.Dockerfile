@@ -1,6 +1,6 @@
 FROM golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe
 
-RUN apk add --no-cache bash curl gcc git musl-dev python3 \
+RUN apk add --no-cache bash curl gcc git jq musl-dev python3 \
     && adduser -D -s /bin/bash gleam \
     && install -d -o gleam -g gleam /workspace
 

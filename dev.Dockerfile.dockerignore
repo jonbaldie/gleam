@@ -5,6 +5,9 @@
 !.golangci.yml
 !.gitignore
 !.github/workflows/*.yml
+!.github/scripts/
+.github/scripts/*
+!.github/scripts/release-on-merge.sh
 !*.md
 !docs/agents/*.md
 !LICENSE

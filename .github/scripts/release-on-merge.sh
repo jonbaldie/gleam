@@ -6,6 +6,17 @@ die() {
     exit 1
 }
 
+verify_main_contains_release_commit() {
+    local phase=$1
+    local main_sha comparison
+
+    main_sha=$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq '.object.sha')
+    comparison=$(gh api "repos/$repository/compare/$commit_sha...$main_sha")
+    jq -e '(.status == "ahead" or .status == "identical") and .behind_by == 0' \
+        <<<"$comparison" >/dev/null ||
+        die "$phase: release commit is not reachable from main"
+}
+
 [[ -n "${GH_TOKEN:-}" ]] || die "GH_TOKEN is required"
 [[ -n "${GITHUB_REPOSITORY:-}" ]] || die "GITHUB_REPOSITORY is required"
 [[ -n "${GITHUB_SHA:-}" ]] || die "GITHUB_SHA is required"
@@ -57,9 +68,7 @@ default_branch=$(gh api "repos/$repository" --jq '.default_branch')
 [[ "$default_branch" == "main" ]] ||
     die "repository default branch changed from main"
 
-main_sha=$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq '.object.sha')
-[[ "$main_sha" == "$commit_sha" ]] ||
-    die "main advanced before the release inputs could be verified"
+verify_main_contains_release_commit "release input verification"
 
 [[ "$pull_count" -eq 1 && "$release_candidate_count" -eq 1 ]] ||
     die "the merged commit has ambiguous release pull request associations"
@@ -186,9 +195,7 @@ fi
 [[ "$latest_stable" == "$previous_tag" ]] ||
     die "latest published release no longer matches the reviewed compare link"
 
-main_sha=$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq '.object.sha')
-[[ "$main_sha" == "$commit_sha" ]] ||
-    die "main advanced before the release could be published"
+verify_main_contains_release_commit "publication precondition"
 
 if [[ "$target_tag_count" -eq 1 ]]; then
     gh release create "$version" \
@@ -219,8 +226,7 @@ published_tag=$(jq --arg ref "refs/tags/$version" '[.[] | select(.ref == $ref)]'
    "$(jq -r '.[0].published_at // empty' <<<"$published_release")" != "" &&
    "$(jq -r '.[0].name // empty' <<<"$published_release")" == "$version" ]] ||
     die "published GitHub release is not the expected stable release"
-[[ "$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq '.object.sha')" == "$commit_sha" ]] ||
-    die "main advanced while the release was being published"
+verify_main_contains_release_commit "publication verification"
 
 jq -j '.[0].body // ""' <<<"$published_release" >"$published_notes_file"
 cmp -s "$notes_file" "$published_notes_file" ||
