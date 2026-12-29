@@ -53,11 +53,11 @@ if (( release_candidate_count == 0 )); then
     exit 0
 fi
 
-default_branch=$(gh api "repos/$repository" --jq -r '.default_branch')
+default_branch=$(gh api "repos/$repository" --jq '.default_branch')
 [[ "$default_branch" == "main" ]] ||
     die "repository default branch changed from main"
 
-main_sha=$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq -r '.object.sha')
+main_sha=$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq '.object.sha')
 [[ "$main_sha" == "$commit_sha" ]] ||
     die "main advanced before the release inputs could be verified"
 
@@ -186,7 +186,7 @@ fi
 [[ "$latest_stable" == "$previous_tag" ]] ||
     die "latest published release no longer matches the reviewed compare link"
 
-main_sha=$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq -r '.object.sha')
+main_sha=$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq '.object.sha')
 [[ "$main_sha" == "$commit_sha" ]] ||
     die "main advanced before the release could be published"
 
@@ -219,7 +219,7 @@ published_tag=$(jq --arg ref "refs/tags/$version" '[.[] | select(.ref == $ref)]'
    "$(jq -r '.[0].published_at // empty' <<<"$published_release")" != "" &&
    "$(jq -r '.[0].name // empty' <<<"$published_release")" == "$version" ]] ||
     die "published GitHub release is not the expected stable release"
-[[ "$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq -r '.object.sha')" == "$commit_sha" ]] ||
+[[ "$(gh api "repos/$repository/git/ref/heads/$default_branch" --jq '.object.sha')" == "$commit_sha" ]] ||
     die "main advanced while the release was being published"
 
 jq -j '.[0].body // ""' <<<"$published_release" >"$published_notes_file"

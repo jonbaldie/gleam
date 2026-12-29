@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). This pr
 
 ### Added
 - Add a standalone development image that builds, lints, and tests Gleam with an isolated Redis server and an external module consumer (#155, #156).
+- Document the 2026-12-05 exploratory testing journeys and evidence for memory caching, Redis upgrades, and origin freshness (#154).
 
 ### Changed
 - Evaluate cached trailer announcements and configured `Vary` headers with linear-time lookups instead of repeated scans (#157, #162, #165, #167).
