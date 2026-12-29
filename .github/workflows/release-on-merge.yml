@@ -1,0 +1,32 @@
+name: Release on merge
+
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: release-on-merge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish marked release pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Check out the merged commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Publish the reviewed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-on-merge.sh

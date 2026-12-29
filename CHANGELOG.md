@@ -4,6 +4,22 @@ All notable changes to this project will be documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). This project uses [Semantic Versioning](https://semver.org/).
 
+## [v0.3.2] — 2026-12-29
+
+### Added
+- Add a standalone development image that builds, lints, and tests Gleam with an isolated Redis server and an external module consumer (#155, #156).
+
+### Changed
+- Evaluate cached trailer announcements and configured `Vary` headers with linear-time lookups instead of repeated scans (#157, #162, #165, #167).
+- Parse `Cache-Control` once per cache-policy evaluation and reuse the response storability decision to avoid repeated parsing and allocations (#158, #168).
+- Index in-memory cache keys by prefix so invalidation scales with matching entries instead of the total cache size (#159, #169).
+
+### Fixed
+- Deduplicate repeated `Trailer` declarations during response capture and replay, preventing duplicate stored and emitted trailer values (#161, #164).
+
+### Security
+- Bound Redis codec count validation and upfront allocations so malformed or crafted cache entries cannot trigger disproportionate allocation amplification (#163, #166).
+
 ## [v0.3.1] — 2026-11-29
 
 ### Added
@@ -158,3 +174,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). This pr
 [v0.2.0]: https://github.com/jonbaldie/gleam/compare/v0.1.11...v0.2.0
 [v0.3.0]: https://github.com/jonbaldie/gleam/compare/v0.2.0...v0.3.0
 [v0.3.1]: https://github.com/jonbaldie/gleam/compare/v0.3.0...v0.3.1
+[v0.3.2]: https://github.com/jonbaldie/gleam/compare/v0.3.1...v0.3.2
