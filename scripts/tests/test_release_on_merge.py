@@ -167,7 +167,22 @@ class ReleaseOnMergeTest(unittest.TestCase):
         self.workdir = Path(self.temp.name)
         self.script = self.workdir / "release-on-merge.sh"
         shutil.copy2(ROOT / ".github" / "scripts" / "release-on-merge.sh", self.script)
-        shutil.copy2(ROOT / "CHANGELOG.md", self.workdir / "CHANGELOG.md")
+        (self.workdir / "CHANGELOG.md").write_text(
+            """# Changelog
+
+## [v0.3.2] — 2026-12-29
+
+### Fixed
+- Publish from the reviewed release merge commit.
+
+## [v0.3.1] — 2026-11-29
+
+### Fixed
+- Prior release fix.
+
+[v0.3.2]: https://github.com/jonbaldie/gleam/compare/v0.3.1...v0.3.2
+"""
+        )
         self.bin_dir = self.workdir / "bin"
         self.bin_dir.mkdir()
         self._write_executable("gh", FAKE_GH)
