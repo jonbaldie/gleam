@@ -477,13 +477,12 @@ func cacheKeyForRequestWithVaryHeaders(r *http.Request, varyHeaders []string) st
 		}
 		values = append([]string(nil), values...)
 		sort.Strings(values)
-		safeName := strings.ReplaceAll(name, "\n", "\\n")
+		safeName := escapeVarySignatureComponent(name)
 		signature.WriteString(safeName)
 		signature.WriteByte(':')
 		escapedValues := make([]string, len(values))
 		for i, val := range values {
-			escaped := strings.ReplaceAll(val, "\n", "\\n")
-			escapedValues[i] = strings.ReplaceAll(escaped, "\x00", "\\0")
+			escapedValues[i] = escapeVarySignatureComponent(val)
 		}
 		signature.WriteString(strings.Join(escapedValues, "\x00"))
 		signature.WriteByte('\n')
@@ -494,4 +493,15 @@ func cacheKeyForRequestWithVaryHeaders(r *http.Request, varyHeaders []string) st
 
 	sum := sha256.Sum256([]byte(signature.String()))
 	return base + "#h=" + hex.EncodeToString(sum[:])
+}
+
+// escapeVarySignatureComponent escapes backslash first, then the signature
+// separators, so literal backslash sequences and embedded separators cannot
+// collide with encoded bytes.
+func escapeVarySignatureComponent(s string) string {
+	s = strings.ReplaceAll(s, "\\", "\\\\")
+	s = strings.ReplaceAll(s, "\n", "\\n")
+	s = strings.ReplaceAll(s, "\x00", "\\0")
+	s = strings.ReplaceAll(s, ":", "\\:")
+	return s
 }

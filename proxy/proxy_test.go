@@ -623,6 +623,56 @@ func TestCacheKeyForRequestDoesNotCollideOnCommaInValue(t *testing.T) {
 	}
 }
 
+// TestCacheKeyForRequestEscapesBackslashInValues guards against the literal
+// two-character sequences "\n" and "\0" colliding with real LF and NUL bytes
+// when backslash itself is not escaped.
+func TestCacheKeyForRequestEscapesBackslashInValues(t *testing.T) {
+	for _, pair := range []struct{ literal, control string }{
+		{`session=a\nb`, "session=a\nb"},
+		{`session=a\0b`, "session=a\x00b"},
+	} {
+		r1 := httptest.NewRequest(http.MethodGet, "/resource", nil)
+		r1.Header.Set("Cookie", pair.literal)
+
+		r2 := httptest.NewRequest(http.MethodGet, "/resource", nil)
+		r2.Header.Set("Cookie", pair.control)
+
+		if cacheKeyForRequest(r1) == cacheKeyForRequest(r2) {
+			t.Errorf("collision: Cookie %q and %q produced the same cache key", pair.literal, pair.control)
+		}
+	}
+}
+
+func TestCacheKeyForRequestEscapesBackslashInHeaderNames(t *testing.T) {
+	r1 := httptest.NewRequest(http.MethodGet, "/resource", nil)
+	r1.Header.Set(`X\nToken`, "value")
+
+	r2 := httptest.NewRequest(http.MethodGet, "/resource", nil)
+	r2.Header.Set("X\nToken", "value")
+
+	varyHeaders := []string{`X\nToken`, "X\nToken"}
+	k1 := cacheKeyForRequestWithVaryHeaders(r1, varyHeaders)
+	k2 := cacheKeyForRequestWithVaryHeaders(r2, varyHeaders)
+	if k1 == k2 {
+		t.Errorf("collision: header names %q and %q produced the same cache key %q", `X\nToken`, "X\nToken", k1)
+	}
+}
+
+func TestCacheKeyForRequestSeparatesColonInHeaderName(t *testing.T) {
+	r1 := httptest.NewRequest(http.MethodGet, "/resource", nil)
+	r1.Header.Set("A:B", "C")
+
+	r2 := httptest.NewRequest(http.MethodGet, "/resource", nil)
+	r2.Header.Set("A", "B:C")
+
+	varyHeaders := []string{"A:B", "A"}
+	k1 := cacheKeyForRequestWithVaryHeaders(r1, varyHeaders)
+	k2 := cacheKeyForRequestWithVaryHeaders(r2, varyHeaders)
+	if k1 == k2 {
+		t.Errorf("collision: header name/value split produced the same cache key %q", k1)
+	}
+}
+
 func BenchmarkCacheKeyForRequestDefaultVaryHeadersManyUnrelatedHeaders(b *testing.B) {
 	req := httptest.NewRequest(http.MethodGet, "/resource", nil)
 	req.Header.Set("Authorization", "Bearer alpha")
