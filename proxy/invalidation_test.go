@@ -58,6 +58,95 @@ func TestProxySuccessfulPOSTInvalidatesCachedGET(t *testing.T) {
 	}
 }
 
+// Invalidation must follow the status actually sent: net/http is
+// first-send-wins, so superfluous later WriteHeader calls (or a WriteHeader
+// after an implicit-200 Flush/Write) must not flip the decision.
+func TestProxyInvalidationFollowsSentStatus(t *testing.T) {
+	tests := []struct {
+		name        string
+		post        func(w http.ResponseWriter)
+		wantWire    int
+		invalidates bool
+	}{
+		{
+			name: "created then superfluous 500",
+			post: func(w http.ResponseWriter) {
+				w.WriteHeader(http.StatusCreated)
+				w.WriteHeader(http.StatusInternalServerError)
+			},
+			wantWire:    http.StatusCreated,
+			invalidates: true,
+		},
+		{
+			name: "flush then 500",
+			post: func(w http.ResponseWriter) {
+				w.(http.Flusher).Flush()
+				w.WriteHeader(http.StatusInternalServerError)
+			},
+			wantWire:    http.StatusOK,
+			invalidates: true,
+		},
+		{
+			name: "implicit write then 500",
+			post: func(w http.ResponseWriter) {
+				_, _ = w.Write([]byte("posted"))
+				w.WriteHeader(http.StatusInternalServerError)
+			},
+			wantWire:    http.StatusOK,
+			invalidates: true,
+		},
+		{
+			name: "error then superfluous 201",
+			post: func(w http.ResponseWriter) {
+				w.WriteHeader(http.StatusInternalServerError)
+				w.WriteHeader(http.StatusCreated)
+			},
+			wantWire:    http.StatusInternalServerError,
+			invalidates: false,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var getCalls atomic.Int32
+			origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method {
+				case http.MethodGet:
+					if getCalls.Add(1) == 1 {
+						_, _ = w.Write([]byte("old"))
+						return
+					}
+					_, _ = w.Write([]byte("new"))
+				case http.MethodPost:
+					tc.post(w)
+				}
+			})
+
+			c := newTestCache(t)
+			handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/resource", nil))
+
+			postResp := httptest.NewRecorder()
+			handler.ServeHTTP(postResp, httptest.NewRequest(http.MethodPost, "/resource", nil))
+			if postResp.Code != tc.wantWire {
+				t.Fatalf("wire POST status = %d, want %d", postResp.Code, tc.wantWire)
+			}
+
+			wantBody, wantCalls := "old", int32(1)
+			if tc.invalidates {
+				wantBody, wantCalls = "new", 2
+			}
+			finalResp := httptest.NewRecorder()
+			handler.ServeHTTP(finalResp, httptest.NewRequest(http.MethodGet, "/resource", nil))
+			if body := finalResp.Body.String(); body != wantBody {
+				t.Fatalf("final GET body = %q, want %q (invalidates=%v)", body, wantBody, tc.invalidates)
+			}
+			if got := getCalls.Load(); got != wantCalls {
+				t.Fatalf("origin GET calls = %d, want %d", got, wantCalls)
+			}
+		})
+	}
+}
+
 // An absolute-form unsafe request has the same effective request URI as its
 // origin-form equivalent, so it must invalidate the cached representation.
 func TestProxyAbsoluteFormPOSTInvalidatesCachedGET(t *testing.T) {
