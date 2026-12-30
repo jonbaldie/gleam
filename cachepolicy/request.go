@@ -3,6 +3,7 @@ package cachepolicy
 import (
 	"net/http"
 	"strings"
+	"time"
 )
 
 // ShouldBypass reports whether a GET must go straight to the origin without
@@ -11,7 +12,33 @@ import (
 // upgrades and ranges are not interchangeable with a full GET.
 func ShouldBypass(r *http.Request) bool {
 	cc := parseCacheControl(r.Header)
-	return cc.noStore || isUpgradeRequest(r) || cc.noCache || requestHasRange(r)
+	return cc.noStore || isUpgradeRequest(r) || cc.noCache || hasPragmaNoCache(r) || requestHasRange(r)
+}
+
+// hasPragmaNoCache reports whether a legacy HTTP/1.0 Pragma: no-cache request
+// must be treated as Cache-Control: no-cache (RFC 9111 section 5.4). Pragma is
+// ignored when the request carries a Cache-Control header field.
+func hasPragmaNoCache(r *http.Request) bool {
+	if len(r.Header.Values("Cache-Control")) > 0 {
+		return false
+	}
+	return headerContainsToken(r.Header.Values("Pragma"), "no-cache")
+}
+
+// ExceedsRequestMaxAge reports whether a stored response must not be reused
+// for this request because its current age is greater than the request's
+// Cache-Control max-age bound (RFC 9111 section 5.2.1.1). A bound of zero —
+// including an invalid or argument-less directive, which the parser maps to
+// zero — demands revalidation, which this cache does not perform.
+func ExceedsRequestMaxAge(r *http.Request, storedHeader http.Header, storedAt, now time.Time) bool {
+	cc := parseCacheControl(r.Header)
+	if !cc.hasMaxAge {
+		return false
+	}
+	if cc.maxAge == 0 {
+		return true
+	}
+	return CurrentAge(storedHeader, storedAt, now) > uint64(cc.maxAge/time.Second)
 }
 
 // OnlyIfCached reports whether the request asks to be answered from storage or

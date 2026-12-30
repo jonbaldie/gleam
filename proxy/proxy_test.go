@@ -911,6 +911,131 @@ func TestProxyRequestNoCacheRevalidatesEveryTime(t *testing.T) {
 	}
 }
 
+func TestProxyRequestMaxAgeBoundsStoredAge(t *testing.T) {
+	var calls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := calls.Add(1)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Age", "100")
+		_, _ = fmt.Fprintf(w, "hit-%d", call)
+	})
+
+	c := newTestCache(t)
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+	get := func(cacheControl string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/resource", nil)
+		if cacheControl != "" {
+			req.Header.Set("Cache-Control", cacheControl)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if body := get("").Body.String(); body != "hit-1" {
+		t.Fatalf("first body = %q, want %q", body, "hit-1")
+	}
+	if body := get("max-age=0").Body.String(); body != "hit-2" {
+		t.Fatalf("max-age=0 body = %q, want %q (origin must be contacted)", body, "hit-2")
+	}
+	if body := get("max-age=50").Body.String(); body != "hit-3" {
+		t.Fatalf("max-age=50 body = %q, want %q (stored age 100 exceeds the bound)", body, "hit-3")
+	}
+	if body := get("").Body.String(); body != "hit-3" {
+		t.Fatalf("plain body = %q, want cached %q", body, "hit-3")
+	}
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("origin calls = %d, want 3", got)
+	}
+
+	tooOld := get("only-if-cached, max-age=50")
+	if tooOld.Code != http.StatusGatewayTimeout {
+		t.Fatalf("only-if-cached with too-old entry status = %d, want %d", tooOld.Code, http.StatusGatewayTimeout)
+	}
+	within := get("only-if-cached, max-age=3600")
+	if within.Code != http.StatusOK || within.Body.String() != "hit-3" {
+		t.Fatalf("only-if-cached within bound = %d %q, want 200 %q", within.Code, within.Body.String(), "hit-3")
+	}
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("origin calls after only-if-cached = %d, want 3", got)
+	}
+}
+
+func TestProxyRequestMaxAgeBoundsConditionalMetadata(t *testing.T) {
+	var calls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := calls.Add(1)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Age", "100")
+		w.Header().Set("ETag", `"v1"`)
+		_, _ = fmt.Fprintf(w, "hit-%d", call)
+	})
+
+	c := metadataTestCache{newTestCache(t)}
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+	conditional := func(cacheControl string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/resource", nil)
+		req.Header.Set("If-None-Match", `"v1"`)
+		if cacheControl != "" {
+			req.Header.Set("Cache-Control", cacheControl)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	seed := httptest.NewRequest(http.MethodGet, "/resource", nil)
+	first := httptest.NewRecorder()
+	handler.ServeHTTP(first, seed)
+	if body := first.Body.String(); body != "hit-1" {
+		t.Fatalf("first body = %q, want %q", body, "hit-1")
+	}
+	if rec := conditional("max-age=3600"); rec.Code != http.StatusNotModified {
+		t.Fatalf("conditional within bound status = %d, want %d", rec.Code, http.StatusNotModified)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("origin calls after within-bound conditional = %d, want 1", got)
+	}
+
+	exceeding := conditional("max-age=50")
+	if exceeding.Code != http.StatusOK || exceeding.Body.String() != "hit-2" {
+		t.Fatalf("conditional exceeding bound = %d %q, want 200 %q from origin", exceeding.Code, exceeding.Body.String(), "hit-2")
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("origin calls after exceeding conditional = %d, want 2", got)
+	}
+}
+
+func TestProxyPragmaNoCacheRevalidates(t *testing.T) {
+	var calls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := calls.Add(1)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = fmt.Fprintf(w, "response-%d", call)
+	})
+
+	c := newTestCache(t)
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+
+	seed := httptest.NewRequest(http.MethodGet, "/resource", nil)
+	first := httptest.NewRecorder()
+	handler.ServeHTTP(first, seed)
+	if body := first.Body.String(); body != "response-1" {
+		t.Fatalf("first body = %q, want %q", body, "response-1")
+	}
+
+	pragma := httptest.NewRequest(http.MethodGet, "/resource", nil)
+	pragma.Header.Set("Pragma", "no-cache")
+	second := httptest.NewRecorder()
+	handler.ServeHTTP(second, pragma)
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("origin calls = %d, want 2 because Pragma: no-cache must revalidate", got)
+	}
+	if body := second.Body.String(); body != "response-2" {
+		t.Fatalf("Pragma response body = %q, want %q", body, "response-2")
+	}
+}
+
 func TestBugHuntRequestNoStoreBypassesAndDoesNotPopulateCache(t *testing.T) {
 	var calls atomic.Int32
 	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

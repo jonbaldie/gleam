@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/jonbaldie/gleam/cachepolicy"
 )
@@ -28,6 +29,9 @@ func TestShouldBypass(t *testing.T) {
 		{name: "directive in second field", header: http.Header{"Cache-Control": {"max-age=0", "no-cache"}}, want: true},
 		{name: "unrelated directives", header: http.Header{"Cache-Control": {"max-age=60, only-if-cached"}}, want: false},
 		{name: "directive inside quoted argument", header: http.Header{"Cache-Control": {`private="no-store, x"`}}, want: false},
+		{name: "pragma no-cache", header: http.Header{"Pragma": {"no-cache"}}, want: true},
+		{name: "pragma no-cache ignored with cache-control", header: http.Header{"Cache-Control": {"max-age=60"}, "Pragma": {"no-cache"}}, want: false},
+		{name: "pragma other value", header: http.Header{"Pragma": {"x-check"}}, want: false},
 		{name: "range", header: http.Header{"Range": {"bytes=0-1"}}, want: true},
 		{name: "empty range field", header: http.Header{"Range": {""}}, want: true},
 		{name: "upgrade", header: http.Header{"Connection": {"keep-alive, Upgrade"}, "Upgrade": {"websocket"}}, want: true},
@@ -38,6 +42,37 @@ func TestShouldBypass(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := cachepolicy.ShouldBypass(newGET(tt.header)); got != tt.want {
 				t.Fatalf("ShouldBypass(%v) = %v, want %v", tt.header, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestExceedsRequestMaxAge(t *testing.T) {
+	storedAt := time.Date(2026, 9, 10, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name         string
+		requestCC    string
+		storedHeader http.Header
+		now          time.Time
+		want         bool
+	}{
+		{name: "no bound", storedHeader: http.Header{"Age": {"100"}}, now: storedAt, want: false},
+		{name: "zero bound always revalidates", requestCC: "max-age=0", storedHeader: http.Header{}, now: storedAt, want: true},
+		{name: "stored age above bound", requestCC: "max-age=50", storedHeader: http.Header{"Age": {"100"}}, now: storedAt, want: true},
+		{name: "stored age equal to bound", requestCC: "max-age=100", storedHeader: http.Header{"Age": {"100"}}, now: storedAt, want: false},
+		{name: "resident time pushes age above bound", requestCC: "max-age=129", storedHeader: http.Header{"Age": {"100"}}, now: storedAt.Add(30 * time.Second), want: true},
+		{name: "resident time reaches bound exactly", requestCC: "max-age=130", storedHeader: http.Header{"Age": {"100"}}, now: storedAt.Add(30 * time.Second), want: false},
+		{name: "invalid bound treated as zero", requestCC: "max-age=soon", storedHeader: http.Header{}, now: storedAt, want: true},
+		{name: "huge bound saturates", requestCC: "max-age=18446744073709551615", storedHeader: http.Header{"Age": {"18446744073709551615"}}, now: storedAt.Add(30 * time.Second), want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			header := http.Header{}
+			if tt.requestCC != "" {
+				header.Set("Cache-Control", tt.requestCC)
+			}
+			if got := cachepolicy.ExceedsRequestMaxAge(newGET(header), tt.storedHeader, storedAt, tt.now); got != tt.want {
+				t.Fatalf("ExceedsRequestMaxAge() = %v, want %v", got, tt.want)
 			}
 		})
 	}
