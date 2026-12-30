@@ -205,3 +205,81 @@ func TestCacheBaseKeyNormalizesHostCase(t *testing.T) {
 		})
 	}
 }
+
+// Malformed escapes and relative inputs cannot arrive via
+// URL.RequestURI(), but the normalizer must pass them through predictably
+// rather than corrupt the key.
+func TestNormalizeRequestURIPathEdgeCases(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"/a%", "/a%"},
+		{"/a%2", "/a%2"},
+		{"/a%zz", "/a%zz"},
+		{"/a%2Gb", "/a%2Gb"},
+		{"../b", "b"},
+		{"./b", "b"},
+		{"a/./b", "a/b"},
+		{"a/../b", "b"},
+		{"/a%2fb", "/a%2Fb"},
+		{"/a%2Fb", "/a%2Fb"},
+		{"/%72es", "/res"},
+		{"/%2D%5F%2E%7E", "/-_.~"},
+		{"/%41%61%30", "/Aa0"},
+		{".", ""},
+		{"..", ""},
+		{"/a//b", "/a//b"},
+		{"*", "*"},
+		{"", ""},
+	}
+	for _, tc := range tests {
+		if got := normalizeRequestURIPath(tc.in); got != tc.want {
+			t.Errorf("normalizeRequestURIPath(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestCacheBaseKeyNormalizesPathEscapes verifies RFC 9110 section 4.2.3 /
+// RFC 3986 section 6.2.2 path equivalence: percent-encoded unreserved
+// characters decode, remaining percent-encodings uppercase their hex, and
+// dot segments are removed. Query handling and reserved distinctions stay
+// bytewise.
+func TestCacheBaseKeyNormalizesPathEscapes(t *testing.T) {
+	tests := []struct {
+		name     string
+		target1  string
+		target2  string
+		wantSame bool
+	}{
+		{"encoded unreserved letter", "/res", "/%72es", true},
+		{"encoded unreserved mixed", "/res", "/%72%65%73", true},
+		{"encoded unreserved symbol", "/a-b_c.d~e", "/a%2db%5fc%2ed%7ee", true},
+		{"encoded digit", "/v2", "/v%32", true},
+		{"reserved encoding hex case", "/a%2Fb", "/a%2fb", true},
+		{"reserved encoding stays encoded", "/a/b", "/a%2Fb", false},
+		{"dot segment", "/a/b", "/a/./b", true},
+		{"dot-dot segment", "/b", "/a/../b", true},
+		{"leading dot-dot segment", "/b", "/../b", true},
+		{"encoded dot-dot segment", "/b", "/%2e%2e/b", true},
+		{"mixed trailing dot segment", "/a/", "/a/.", true},
+		{"trailing dot-dot to root", "/", "/a/..", true},
+		{"trailing slash still distinct", "/a", "/a/", false},
+		{"query encoding untouched", "/res?x=r", "/res?x=%72", false},
+		{"path case still distinct", "/Res", "/%72es", false},
+		{"mixed encoded dot-dot segment", "/b", "/.%2e/b", true},
+		{"segment ending in a dot is not a dot segment", "/a/b", "/a./b", false},
+		{"double-encoded slash stays distinct", "/a%2Fb", "/a%252Fb", false},
+		{"force query stays distinct", "/res", "/res?", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			k1 := cacheBaseKey(httptest.NewRequest(http.MethodGet, tt.target1, nil))
+			k2 := cacheBaseKey(httptest.NewRequest(http.MethodGet, tt.target2, nil))
+			if tt.wantSame && k1 != k2 {
+				t.Fatalf("expected same cache key for %q and %q, got %q and %q", tt.target1, tt.target2, k1, k2)
+			}
+			if !tt.wantSame && k1 == k2 {
+				t.Fatalf("expected different cache keys for %q and %q, got %q for both", tt.target1, tt.target2, k1)
+			}
+		})
+	}
+}

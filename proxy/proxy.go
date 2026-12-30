@@ -503,9 +503,129 @@ func commaSeparatedHeaderValues(values []string) []string {
 // every vary-variant key derived from it. RequestURI keeps origin-form and
 // absolute-form targets for the same effective request URI on the same key.
 // RFC 9110 section 4.2.3 requires the host component of the target URI
-// authority to be normalized to lowercase.
+// authority to be normalized to lowercase. The path receives the matching
+// RFC 3986 section 6.2.2 normalization — percent-encoded unreserved
+// characters decode, remaining percent-encodings use uppercase hex, and dot
+// segments are removed — so equivalent spellings of one resource share a key
+// and an invalidation scope. The query stays bytewise.
 func cacheBaseKey(r *http.Request) string {
-	return strings.ToLower(r.Host) + "#" + r.URL.RequestURI()
+	return strings.ToLower(r.Host) + "#" + normalizeRequestURIPath(r.URL.RequestURI())
+}
+
+func normalizeRequestURIPath(requestURI string) string {
+	path, query, hasQuery := strings.Cut(requestURI, "?")
+	normalized := removeDotSegments(decodeUnreservedEscapes(path))
+	if hasQuery {
+		return normalized + "?" + query
+	}
+	return normalized
+}
+
+// decodeUnreservedEscapes decodes percent-encoded unreserved characters
+// (RFC 3986 section 2.3) and uppercases the hex of every remaining escape,
+// so /%72es is /res and /a%2fb is /a%2Fb. Malformed escapes pass through.
+func decodeUnreservedEscapes(path string) string {
+	if !strings.Contains(path, "%") {
+		return path
+	}
+	const upperHex = "0123456789ABCDEF"
+	parts := strings.Split(path, "%")
+	var out strings.Builder
+	out.Grow(len(path))
+	out.WriteString(parts[0])
+	for _, part := range parts[1:] {
+		v, ok := escapeValue(part)
+		if !ok {
+			out.WriteByte('%')
+			out.WriteString(part)
+			continue
+		}
+		if isUnreservedByte(v) {
+			out.WriteByte(v)
+		} else {
+			out.WriteByte('%')
+			out.WriteByte(upperHex[v>>4])
+			out.WriteByte(upperHex[v&0xF])
+		}
+		out.WriteString(part[2:])
+	}
+	return out.String()
+}
+
+// escapeValue decodes the two hex digits starting part, if both are hex.
+func escapeValue(part string) (byte, bool) {
+	if len(part) < 2 {
+		return 0, false
+	}
+	hi, okHi := hexDigitValue(part[0])
+	lo, okLo := hexDigitValue(part[1])
+	if !okHi || !okLo {
+		return 0, false
+	}
+	return hi<<4 | lo, true
+}
+
+func hexDigitValue(c byte) (byte, bool) {
+	switch {
+	case '0' <= c && c <= '9':
+		return c - '0', true
+	case 'a' <= c && c <= 'f':
+		return c - 'a' + 10, true
+	case 'A' <= c && c <= 'F':
+		return c - 'A' + 10, true
+	}
+	return 0, false
+}
+
+func isUnreservedByte(v byte) bool {
+	switch {
+	case 'A' <= v && v <= 'Z', 'a' <= v && v <= 'z', '0' <= v && v <= '9':
+		return true
+	}
+	switch v {
+	case '-', '.', '_', '~':
+		return true
+	}
+	return false
+}
+
+// removeDotSegments removes "." and ".." segments with the RFC 3986
+// section 5.2.4 outcome for absolute paths. Unlike path.Clean it preserves
+// empty segments and a trailing slash, so /a/ and /a stay distinct while
+// /a/./b and /a/../b name /a/b and /b. A trailing "." or ".." segment
+// leaves a trailing slash, as the RFC algorithm's output buffer does.
+// Request paths are absolute; relative inputs (unreachable via
+// URL.RequestURI) resolve against an empty root.
+func removeDotSegments(path string) string {
+	absolute := strings.HasPrefix(path, "/")
+	segments := strings.Split(path, "/")
+	if absolute {
+		segments = segments[1:]
+	}
+	stack := make([]string, 0, len(segments))
+	trailingSlash := false
+	for _, segment := range segments {
+		switch segment {
+		case ".":
+			trailingSlash = true
+		case "..":
+			if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+			trailingSlash = true
+		default:
+			stack = append(stack, segment)
+			trailingSlash = false
+		}
+	}
+	result := strings.Join(stack, "/")
+	if absolute {
+		result = "/" + result
+	}
+	if trailingSlash && len(stack) > 0 {
+		result += "/"
+	}
+	return result
 }
 
 // Include configured request headers in the cache key so one caller's GET

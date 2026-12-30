@@ -405,6 +405,85 @@ func TestProxySafeMethodsDoNotInvalidateCachedGET(t *testing.T) {
 	}
 }
 
+// Percent-encoded unreserved characters name the same resource as their
+// plain form (RFC 9110 section 4.2.3), so a successful POST to /%72es must
+// invalidate the entry stored by GET /res, and GET /%72es must serve the
+// entry stored by GET /res.
+func TestProxyEncodedPathFormsShareEntryAndInvalidation(t *testing.T) {
+	var getCalls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			if getCalls.Add(1) == 1 {
+				_, _ = w.Write([]byte("old"))
+				return
+			}
+			_, _ = w.Write([]byte("new"))
+		case http.MethodPost:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})
+
+	c := newTestCache(t)
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/res", nil))
+
+	encoded := httptest.NewRecorder()
+	handler.ServeHTTP(encoded, httptest.NewRequest(http.MethodGet, "/%72es", nil))
+	if body := encoded.Body.String(); body != "old" {
+		t.Fatalf("encoded GET body = %q, want cached %q", body, "old")
+	}
+	if got := getCalls.Load(); got != 1 {
+		t.Fatalf("origin GET calls = %d, want 1 (encoded form must share the plain entry)", got)
+	}
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/%72es", nil))
+
+	final := httptest.NewRecorder()
+	handler.ServeHTTP(final, httptest.NewRequest(http.MethodGet, "/res", nil))
+	if body := final.Body.String(); body != "new" {
+		t.Fatalf("final GET body = %q, want %q after encoded POST invalidation", body, "new")
+	}
+	if got := getCalls.Load(); got != 2 {
+		t.Fatalf("origin GET calls = %d, want 2", got)
+	}
+}
+
+// Dot-segment forms name the same resource as their cleaned form in the
+// library handler (no mux clean-path redirect), so POST /a/../b must
+// invalidate GET /b.
+func TestProxyDotSegmentPOSTInvalidatesPlainGET(t *testing.T) {
+	var getCalls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			if getCalls.Add(1) == 1 {
+				_, _ = w.Write([]byte("old"))
+				return
+			}
+			_, _ = w.Write([]byte("new"))
+		case http.MethodPost:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})
+
+	c := newTestCache(t)
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/b", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/a/../b", nil))
+
+	final := httptest.NewRecorder()
+	handler.ServeHTTP(final, httptest.NewRequest(http.MethodGet, "/b", nil))
+	if body := final.Body.String(); body != "new" {
+		t.Fatalf("final GET body = %q, want %q after dot-segment POST invalidation", body, "new")
+	}
+	if got := getCalls.Load(); got != 2 {
+		t.Fatalf("origin GET calls = %d, want 2", got)
+	}
+}
+
 // The invalidation wrapper must not introduce buffering on the non-GET path:
 // the origin's first POST response chunk must reach the client before the
 // origin has finished writing the response.
