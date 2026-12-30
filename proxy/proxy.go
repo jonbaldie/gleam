@@ -251,6 +251,7 @@ type cacheResponseWriter struct {
 	varyHeaders     []string
 	authenticated   bool
 	capturing       bool
+	headersSent     bool
 	storableChecked bool
 	storableResult  bool
 	bodyDiscarded   bool
@@ -275,22 +276,34 @@ func (w *cacheResponseWriter) storable() bool {
 }
 
 func (w *cacheResponseWriter) WriteHeader(status int) {
+	if w.headersSent {
+		// net/http sends only the first final status; later calls are
+		// superfluous on the wire and must not re-snapshot the stored
+		// representation. Informational (1xx) statuses do not lock the
+		// snapshot: the final response still follows them.
+		w.ResponseWriter.WriteHeader(status)
+		return
+	}
+	if status >= http.StatusOK {
+		w.headersSent = true
+	}
 	w.status = status
 	w.cachedHeader = cache.CloneHeader(w.ResponseWriter.Header())
 	if w.cachedHeader == nil {
-		w.storableChecked = false
-		w.capturing = cachepolicy.StatusPermitsStorage(status)
-	} else {
-		w.storableResult = cachepolicy.CanStoreResponse(w.status, w.cachedHeader, w.varyHeaders, w.authenticated)
-		w.storableChecked = true
-		w.capturing = w.storableResult
+		// CloneHeader maps an empty header to nil; keep a non-nil empty
+		// snapshot so "headers sent, none present" stays distinct from
+		// "headers not sent yet".
+		w.cachedHeader = http.Header{}
 	}
+	w.storableResult = cachepolicy.CanStoreResponse(w.status, w.cachedHeader, w.varyHeaders, w.authenticated)
+	w.storableChecked = true
+	w.capturing = w.storableResult
 	w.ResponseWriter.WriteHeader(status)
 }
 
 func (w *cacheResponseWriter) Write(b []byte) (int, error) {
-	if w.cachedHeader == nil {
-		w.WriteHeader(w.status)
+	if !w.headersSent {
+		w.WriteHeader(http.StatusOK)
 	}
 	if len(b) > 0 && !w.bodyDiscarded {
 		if w.capturing {
@@ -316,10 +329,22 @@ func (w *cacheResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	if !ok {
 		return nil, nil, fmt.Errorf("response writer does not implement http.Hijacker")
 	}
-	return hijacker.Hijack()
+	conn, rw, err := hijacker.Hijack()
+	if err == nil {
+		// Bytes on the raw connection bypass the wrapper, so anything
+		// captured so far is not the complete representation.
+		w.bodyDiscarded = true
+		*w.buf = bytes.Buffer{}
+	}
+	return conn, rw, err
 }
 
 func (w *cacheResponseWriter) Flush() {
+	if !w.headersSent {
+		// Flushing sends the final headers: snapshot the implicit status
+		// and headers as sent before delegating, as net/http would.
+		w.WriteHeader(http.StatusOK)
+	}
 	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
 		flusher.Flush()
 	}

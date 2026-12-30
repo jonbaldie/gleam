@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/jonbaldie/gleam/cache"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -1300,5 +1301,115 @@ func TestProxyStreamingGetFlushesFirstChunk(t *testing.T) {
 
 	if got := client.firstBodyFlush(t); got != "first\n" {
 		t.Fatalf("body delivered at first flush = %q, want %q", got, "first\n")
+	}
+}
+
+func TestProxyHijackedGetIsNotStored(t *testing.T) {
+	var calls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Hijack") == "1" {
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Fatalf("hijack failed: %v", err)
+			}
+			_ = conn.Close()
+			return
+		}
+		calls.Add(1)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write([]byte("normal-body"))
+	})
+
+	c := newTestCache(t)
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+
+	clientConn, proxyConn := net.Pipe()
+	defer clientConn.Close()
+	defer proxyConn.Close()
+
+	hijackReq := httptest.NewRequest(http.MethodGet, "/socket", nil)
+	hijackReq.Header.Set("X-Hijack", "1")
+	handler.ServeHTTP(&hijackRecorder{ResponseRecorder: httptest.NewRecorder(), conn: proxyConn}, hijackReq)
+
+	if _, found := c.Get(cacheKeyForRequest(hijackReq)); found {
+		t.Fatal("hijacked GET stored a fabricated cache entry")
+	}
+
+	plain := httptest.NewRecorder()
+	handler.ServeHTTP(plain, httptest.NewRequest(http.MethodGet, "/socket", nil))
+	if body := plain.Body.String(); body != "normal-body" {
+		t.Fatalf("plain GET body = %q, want %q from origin", body, "normal-body")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("origin calls = %d, want 1 (hijacked request must not poison the key)", got)
+	}
+}
+
+func TestProxyFlushBeforeWriteHeaderStoresSentSnapshot(t *testing.T) {
+	var calls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			t.Fatal("origin response writer is not a flusher")
+		}
+		flusher.Flush()
+		w.Header().Set("X-After-Flush", "yes")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte("streamed"))
+	})
+
+	c := newTestCache(t)
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+
+	first := httptest.NewRecorder()
+	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/stream", nil))
+	if first.Code != http.StatusOK {
+		t.Fatalf("first client status = %d, want implicit %d from flush", first.Code, http.StatusOK)
+	}
+
+	second := httptest.NewRecorder()
+	handler.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/stream", nil))
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("origin calls = %d, want 1 (sent snapshot is stored)", got)
+	}
+	if second.Code != http.StatusOK {
+		t.Fatalf("cached status = %d, want %d actually sent on the first response", second.Code, http.StatusOK)
+	}
+	if got := second.Header().Get("X-After-Flush"); got != "" {
+		t.Fatalf("cached X-After-Flush = %q, want empty (header set after flush was never sent)", got)
+	}
+	if body := second.Body.String(); body != "streamed" {
+		t.Fatalf("cached body = %q, want %q", body, "streamed")
+	}
+}
+
+func TestProxySuperfluousWriteHeaderDoesNotRecapture(t *testing.T) {
+	var calls atomic.Int32
+	origin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.WriteHeader(http.StatusInternalServerError)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("error-body"))
+	})
+
+	c := newTestCache(t)
+	handler := mustCachingProxyHandler(t, origin, c, time.Minute)
+
+	first := httptest.NewRecorder()
+	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/resource", nil))
+	if first.Code != http.StatusInternalServerError {
+		t.Fatalf("first client status = %d, want %d", first.Code, http.StatusInternalServerError)
+	}
+
+	second := httptest.NewRecorder()
+	handler.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/resource", nil))
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("origin calls = %d, want 2 (error response must not be stored as 200)", got)
+	}
+	if second.Code != http.StatusInternalServerError || second.Body.String() != "error-body" {
+		t.Fatalf("second response = %d %q, want %d %q from origin", second.Code, second.Body.String(), http.StatusInternalServerError, "error-body")
 	}
 }
