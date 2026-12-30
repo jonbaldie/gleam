@@ -529,34 +529,36 @@ func decodeUnreservedEscapes(path string) string {
 		return path
 	}
 	const upperHex = "0123456789ABCDEF"
+	parts := strings.Split(path, "%")
 	var out strings.Builder
 	out.Grow(len(path))
-	n := len(path)
-	for i := 0; i < n; {
-		if v, ok := escapeValueAt(path, i); ok {
-			if isUnreservedByte(v) {
-				out.WriteByte(v)
-			} else {
-				out.WriteByte('%')
-				out.WriteByte(upperHex[v>>4])
-				out.WriteByte(upperHex[v&0xF])
-			}
-			i += 3
+	out.WriteString(parts[0])
+	for _, part := range parts[1:] {
+		v, ok := escapeValue(part)
+		if !ok {
+			out.WriteByte('%')
+			out.WriteString(part)
 			continue
 		}
-		out.WriteByte(path[i])
-		i++
+		if isUnreservedByte(v) {
+			out.WriteByte(v)
+		} else {
+			out.WriteByte('%')
+			out.WriteByte(upperHex[v>>4])
+			out.WriteByte(upperHex[v&0xF])
+		}
+		out.WriteString(part[2:])
 	}
 	return out.String()
 }
 
-// escapeValueAt decodes the percent-escape at path[i], if one is present.
-func escapeValueAt(path string, i int) (byte, bool) {
-	if path[i] != '%' || i+2 >= len(path) {
+// escapeValue decodes the two hex digits starting part, if both are hex.
+func escapeValue(part string) (byte, bool) {
+	if len(part) < 2 {
 		return 0, false
 	}
-	hi, okHi := hexDigitValue(path[i+1])
-	lo, okLo := hexDigitValue(path[i+2])
+	hi, okHi := hexDigitValue(part[0])
+	lo, okLo := hexDigitValue(part[1])
 	if !okHi || !okLo {
 		return 0, false
 	}
@@ -587,64 +589,43 @@ func isUnreservedByte(v byte) bool {
 	return false
 }
 
-// removeDotSegments is the RFC 3986 section 5.2.4 algorithm. Unlike
-// path.Clean it preserves empty segments and a trailing slash, so /a/ and
-// /a stay distinct while /a/./b and /a/../b name /a/b and /b.
+// removeDotSegments removes "." and ".." segments with the RFC 3986
+// section 5.2.4 outcome for absolute paths. Unlike path.Clean it preserves
+// empty segments and a trailing slash, so /a/ and /a stay distinct while
+// /a/./b and /a/../b name /a/b and /b. A trailing "." or ".." segment
+// leaves a trailing slash, as the RFC algorithm's output buffer does.
+// Request paths are absolute; relative inputs (unreachable via
+// URL.RequestURI) resolve against an empty root.
 func removeDotSegments(path string) string {
-	output := ""
-	input := path
-	for input != "" {
-		if next, nextOutput, handled := stripDotSegmentPrefix(input, output); handled {
-			input, output = next, nextOutput
-			continue
+	absolute := strings.HasPrefix(path, "/")
+	segments := strings.Split(path, "/")
+	if absolute {
+		segments = segments[1:]
+	}
+	stack := make([]string, 0, len(segments))
+	trailingSlash := false
+	for _, segment := range segments {
+		switch segment {
+		case ".":
+			trailingSlash = true
+		case "..":
+			if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+			trailingSlash = true
+		default:
+			stack = append(stack, segment)
+			trailingSlash = false
 		}
-		segment, rest := firstPathSegment(input)
-		output += segment
-		input = rest
 	}
-	return output
-}
-
-// stripDotSegmentPrefix applies the RFC 3986 dot-segment rules for the
-// front of the remaining input, reporting whether a rule fired.
-func stripDotSegmentPrefix(input, output string) (string, string, bool) {
-	switch {
-	case strings.HasPrefix(input, "../"):
-		return input[3:], output, true
-	case strings.HasPrefix(input, "./"):
-		return input[2:], output, true
-	case strings.HasPrefix(input, "/./"):
-		return "/" + input[3:], output, true
-	case input == "/.":
-		return "/", output, true
-	case strings.HasPrefix(input, "/../"):
-		return "/" + input[4:], removeLastPathSegment(output), true
-	case input == "/..":
-		return "/", removeLastPathSegment(output), true
-	case input == "." || input == "..":
-		return "", output, true
+	result := strings.Join(stack, "/")
+	if absolute {
+		result = "/" + result
 	}
-	return input, output, false
-}
-
-// firstPathSegment splits off the first path segment of input, including
-// its leading slash if present, as the RFC 3986 algorithm moves it verbatim.
-func firstPathSegment(input string) (segment, rest string) {
-	start := 0
-	if input[0] == '/' {
-		start = 1
+	if trailingSlash && len(stack) > 0 {
+		result += "/"
 	}
-	if idx := strings.IndexByte(input[start:], '/'); idx >= 0 {
-		return input[:start+idx], input[start+idx:]
-	}
-	return input, ""
-}
-
-func removeLastPathSegment(path string) string {
-	if idx := strings.LastIndexByte(path, '/'); idx >= 0 {
-		return path[:idx]
-	}
-	return ""
+	return result
 }
 
 // Include configured request headers in the cache key so one caller's GET
