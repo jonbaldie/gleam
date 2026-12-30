@@ -103,7 +103,7 @@ func serveGet(upstream http.Handler, c cache.Cache, w http.ResponseWriter, r *ht
 	if serveCachedMetadata(c, cacheKey, authenticated, w, r) {
 		return
 	}
-	if cachedItem, found := reusableCachedItem(c, cacheKey, authenticated); found {
+	if cachedItem, found := reusableCachedItem(c, cacheKey, authenticated, r); found {
 		serveCachedItem(w, r, cachedItem)
 		return
 	}
@@ -134,7 +134,7 @@ func serveCachedMetadata(c cache.Cache, key string, authenticated bool, w http.R
 		return false
 	}
 	item, found := metadataCache.GetMetadata(key)
-	if !found || !cachepolicy.CanReuse(item.Header, authenticated) || !cachepolicy.NotModified(r.Header, item.Status, item.Header) {
+	if !found || !cachepolicy.CanReuse(item.Header, authenticated) || cachepolicy.ExceedsRequestMaxAge(r, item.Header, item.StoredAt, time.Now()) || !cachepolicy.NotModified(r.Header, item.Status, item.Header) {
 		return false
 	}
 	writeCachedNotModified(w, item)
@@ -142,13 +142,17 @@ func serveCachedMetadata(c cache.Cache, key string, authenticated bool, w http.R
 }
 
 // reusableCachedItem returns the stored entry for a key when this cache may
-// answer the request from it.
-func reusableCachedItem(c cache.Cache, cacheKey string, authenticated bool) (*cache.CacheItem, bool) {
+// answer the request from it: the response may be reused for this request's
+// credentials and is not older than the request's max-age bound.
+func reusableCachedItem(c cache.Cache, cacheKey string, authenticated bool, r *http.Request) (*cache.CacheItem, bool) {
 	cachedItem, found := c.Get(cacheKey)
 	if !found {
 		return nil, false
 	}
 	if !cachepolicy.CanReuse(cachedItem.Header, authenticated) {
+		return nil, false
+	}
+	if cachepolicy.ExceedsRequestMaxAge(r, cachedItem.Header, cachedItem.StoredAt, time.Now()) {
 		return nil, false
 	}
 	return cachedItem, true
