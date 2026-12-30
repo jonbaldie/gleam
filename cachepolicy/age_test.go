@@ -52,6 +52,7 @@ func TestCurrentAge(t *testing.T) {
 		},
 		{name: "clock behind storedAt", header: http.Header{}, storedAt: storedAt, now: storedAt.Add(-time.Minute), want: 0},
 		{name: "huge Age saturates", header: http.Header{"Age": {"18446744073709551615"}}, storedAt: storedAt, now: storedAt, want: uint64(time.Duration(1<<63-1) / time.Second)},
+		{name: "huge Age plus resident time saturates", header: http.Header{"Age": {"18446744073709551615"}}, storedAt: storedAt, now: now, want: uint64(time.Duration(1<<63-1) / time.Second)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

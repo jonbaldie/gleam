@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const maxDuration = time.Duration(1<<63 - 1)
+
 // FreshnessLifetime returns how long a response received at receivedAt may be
 // stored and served without revalidation, capped at defaultTTL: its advertised
 // freshness lifetime less the age it already carried on arrival (RFC 9111
@@ -41,7 +43,7 @@ func CurrentAge(header http.Header, storedAt time.Time, now time.Time) uint64 {
 		residentTime = now.Sub(storedAt)
 	}
 
-	return nonNegativeSeconds(correctedInitialAge + residentTime)
+	return nonNegativeSeconds(saturatingAdd(correctedInitialAge, residentTime))
 }
 
 func responseFreshnessLifetime(header http.Header, receivedAt time.Time) (time.Duration, bool) {
@@ -112,11 +114,23 @@ func parseAgeValue(raw string) (time.Duration, bool) {
 // saturatingSeconds converts a seconds count to a Duration, pinning values too
 // large to represent at the maximum rather than overflowing.
 func saturatingSeconds(seconds uint64) time.Duration {
-	const maxDuration = time.Duration(1<<63 - 1)
 	if seconds > uint64(maxDuration/time.Second) {
 		return maxDuration
 	}
 	return time.Duration(seconds) * time.Second
+}
+
+// saturatingAdd adds two durations, pinning a result outside the representable
+// range at the nearest bound rather than wrapping.
+func saturatingAdd(a, b time.Duration) time.Duration {
+	const minDuration = -maxDuration - 1
+	if b > 0 && a > maxDuration-b {
+		return maxDuration
+	}
+	if b < 0 && a < minDuration-b {
+		return minDuration
+	}
+	return a + b
 }
 
 func nonNegativeSeconds(d time.Duration) uint64 {
