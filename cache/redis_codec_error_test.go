@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEncode_InvalidStatus(t *testing.T) {
@@ -122,6 +123,92 @@ func TestDecode_Truncated(t *testing.T) {
 		if err == nil && i != withoutStoredAt && i != withoutTrailer {
 			t.Fatalf("Expected error for truncated payload at length %d", i)
 		}
+	}
+}
+
+type rawHeaderEntry struct {
+	key    string
+	values []string
+}
+
+func writeRawHeaderEntries(t *testing.T, buf *bytes.Buffer, entries []rawHeaderEntry) {
+	t.Helper()
+	if err := writeU32(buf, uint32(len(entries))); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if err := writeHeaderEntry(buf, entry.key, entry.values); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func encodeLegacyRawItem(t *testing.T, headerEntries, trailerEntries []rawHeaderEntry) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := writeSized(&buf, []byte("hi")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeU32(&buf, 200); err != nil {
+		t.Fatal(err)
+	}
+	writeRawHeaderEntries(t, &buf, headerEntries)
+	if err := encodeTime(&buf, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	writeRawHeaderEntries(t, &buf, trailerEntries)
+	if err := encodeTime(&buf, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	return []byte(base64.StdEncoding.EncodeToString(buf.Bytes()))
+}
+
+func TestDecode_TrailingGarbageRejected(t *testing.T) {
+	encoded := encodeLegacyRawItem(t,
+		[]rawHeaderEntry{{key: "Cache-Control", values: []string{"public"}}},
+		nil,
+	)
+	raw, err := base64.StdEncoding.DecodeString(string(encoded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = append(raw, []byte("GARBAGE unlucky")...)
+	if _, err := decodeCacheItem([]byte(base64.StdEncoding.EncodeToString(raw))); err == nil || !strings.Contains(err.Error(), "trailing") {
+		t.Fatalf("expected trailing-bytes error, got %v", err)
+	}
+}
+
+func TestDecode_DuplicateHeaderKeyRejected(t *testing.T) {
+	tests := []struct {
+		name           string
+		headerEntries  []rawHeaderEntry
+		trailerEntries []rawHeaderEntry
+	}{
+		{
+			name: "duplicate header key",
+			headerEntries: []rawHeaderEntry{
+				{key: "Cache-Control", values: []string{"no-store"}},
+				{key: "Cache-Control", values: []string{"public"}},
+			},
+		},
+		{
+			name: "duplicate trailer key",
+			headerEntries: []rawHeaderEntry{
+				{key: "Cache-Control", values: []string{"public"}},
+			},
+			trailerEntries: []rawHeaderEntry{
+				{key: "X-Trailer", values: []string{"one"}},
+				{key: "X-Trailer", values: []string{"two"}},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			encoded := encodeLegacyRawItem(t, tt.headerEntries, tt.trailerEntries)
+			if _, err := decodeCacheItem(encoded); err == nil || !strings.Contains(err.Error(), "duplicate") {
+				t.Fatalf("expected duplicate-key error, got %v", err)
+			}
+		})
 	}
 }
 
