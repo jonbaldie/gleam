@@ -69,24 +69,20 @@ func TestResponseCaptureTransitions(t *testing.T) {
 		wantCalls int
 		wantBody  string
 	}{
+		// Headers set after the final WriteHeader are never sent on the
+		// wire, so they cannot make the stored snapshot cacheable.
 		{"late header", func(t *testing.T, w *cacheResponseWriter) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte("a"))
 			w.Header().Set("Cache-Control", "max-age=60")
 			_, _ = w.Write([]byte("b"))
-		}, 1, "ab"},
-		{"release rejected body", func(t *testing.T, w *cacheResponseWriter) {
+		}, 2, "ab"},
+		{"late set-cookie not sent", func(t *testing.T, w *cacheResponseWriter) {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(bytes.Repeat([]byte("a"), 65536))
-			if w.buf.Cap() == 0 {
-				t.Fatal("expected captured allocation")
-			}
 			w.Header().Set("Set-Cookie", "a=b")
 			_, _ = w.Write([]byte("b"))
-			if w.buf.Len() != 0 || w.buf.Cap() != 0 {
-				t.Fatal("buffer allocation was not released")
-			}
-		}, 2, string(bytes.Repeat([]byte("a"), 65536)) + "b"},
+		}, 1, string(bytes.Repeat([]byte("a"), 65536)) + "b"},
 		{"rejected then storable", func(t *testing.T, w *cacheResponseWriter) {
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte("a"))
@@ -100,7 +96,7 @@ func TestResponseCaptureTransitions(t *testing.T) {
 			w.Header().Set("Cache-Control", "max-age=60")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte("ab"))
-		}, 1, "ab"},
+		}, 2, "ab"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
