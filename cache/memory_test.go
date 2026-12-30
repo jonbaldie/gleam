@@ -25,6 +25,46 @@ func TestMemoryCacheRemovesExpiredEntryOnGet(t *testing.T) {
 	})
 }
 
+func TestMemoryCacheDoesNotAliasItems(t *testing.T) {
+	c := NewMemoryCache()
+	defer c.Close()
+
+	storedAt := time.Unix(123, 456)
+	content := []byte("abc")
+	header := http.Header{"X-Test": {"original"}}
+	trailer := http.Header{"X-Finished": {"yes"}}
+	c.Set("k", CacheItem{Content: content, Header: header, Trailer: trailer, Status: 200, StoredAt: storedAt}, time.Hour)
+
+	content[0] = 'X'
+	header["X-Test"][0] = "caller-mutated"
+	trailer["X-Finished"][0] = "caller-mutated"
+
+	first, ok := c.Get("k")
+	if !ok {
+		t.Fatal("entry missing after Set")
+	}
+	if string(first.Content) != "abc" || first.Header.Get("X-Test") != "original" || first.Trailer.Get("X-Finished") != "yes" {
+		t.Fatalf("Set aliased caller-owned item: %#v", first)
+	}
+
+	first.Content[0] = 'Y'
+	first.Header["X-Test"][0] = "returned-mutated"
+	first.Trailer["X-Finished"][0] = "returned-mutated"
+	first.Status = 500
+	first.StoredAt = time.Time{}
+
+	second, ok := c.Get("k")
+	if !ok {
+		t.Fatal("entry missing after first Get")
+	}
+	if second == first {
+		t.Fatal("Get returned the stored item pointer")
+	}
+	if string(second.Content) != "abc" || second.Header.Get("X-Test") != "original" || second.Trailer.Get("X-Finished") != "yes" || second.Status != 200 || !second.StoredAt.Equal(storedAt) {
+		t.Fatalf("Get aliased the stored item: %#v", second)
+	}
+}
+
 func TestMemoryCacheContract(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := NewMemoryCache()

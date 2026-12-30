@@ -37,8 +37,11 @@ func NewMemoryCache() *MemoryCache {
 	return c
 }
 
-// Set stores an item for the given lifetime.
+// Set stores a copy of item for the given lifetime, so later mutation of
+// the caller's Content slice or Header/Trailer maps cannot change the entry.
 func (c *MemoryCache) Set(key string, item CacheItem, ttl time.Duration) {
+	stored := cloneCacheItem(item)
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -46,18 +49,23 @@ func (c *MemoryCache) Set(key string, item CacheItem, ttl time.Duration) {
 		c.indexKey(key)
 	}
 	c.store[key] = &memoryEntry{
-		item: &CacheItem{
-			Content:  item.Content,
-			Header:   CloneHeader(item.Header),
-			Trailer:  CloneHeader(item.Trailer),
-			Status:   item.Status,
-			StoredAt: item.StoredAt,
-		},
+		item:      &stored,
 		expiresAt: time.Now().Add(ttl),
 	}
 }
 
-// Get returns a live item, removing it if it has expired.
+func cloneCacheItem(item CacheItem) CacheItem {
+	return CacheItem{
+		Content:  append([]byte(nil), item.Content...),
+		Header:   CloneHeader(item.Header),
+		Trailer:  CloneHeader(item.Trailer),
+		Status:   item.Status,
+		StoredAt: item.StoredAt,
+	}
+}
+
+// Get returns a copy of a live item, removing it if it has expired. The
+// copy keeps caller mutation of the result from corrupting the stored entry.
 func (c *MemoryCache) Get(key string) (*CacheItem, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -70,7 +78,8 @@ func (c *MemoryCache) Get(key string) (*CacheItem, bool) {
 		c.deleteKey(key)
 		return nil, false
 	}
-	return entry.item, true
+	item := cloneCacheItem(*entry.item)
+	return &item, true
 }
 
 // InvalidatePrefix removes the exact key and its vary variants.
