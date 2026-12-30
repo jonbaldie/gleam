@@ -503,9 +503,148 @@ func commaSeparatedHeaderValues(values []string) []string {
 // every vary-variant key derived from it. RequestURI keeps origin-form and
 // absolute-form targets for the same effective request URI on the same key.
 // RFC 9110 section 4.2.3 requires the host component of the target URI
-// authority to be normalized to lowercase.
+// authority to be normalized to lowercase. The path receives the matching
+// RFC 3986 section 6.2.2 normalization — percent-encoded unreserved
+// characters decode, remaining percent-encodings use uppercase hex, and dot
+// segments are removed — so equivalent spellings of one resource share a key
+// and an invalidation scope. The query stays bytewise.
 func cacheBaseKey(r *http.Request) string {
-	return strings.ToLower(r.Host) + "#" + r.URL.RequestURI()
+	return strings.ToLower(r.Host) + "#" + normalizeRequestURIPath(r.URL.RequestURI())
+}
+
+func normalizeRequestURIPath(requestURI string) string {
+	path, query, hasQuery := strings.Cut(requestURI, "?")
+	normalized := removeDotSegments(decodeUnreservedEscapes(path))
+	if hasQuery {
+		return normalized + "?" + query
+	}
+	return normalized
+}
+
+// decodeUnreservedEscapes decodes percent-encoded unreserved characters
+// (RFC 3986 section 2.3) and uppercases the hex of every remaining escape,
+// so /%72es is /res and /a%2fb is /a%2Fb. Malformed escapes pass through.
+func decodeUnreservedEscapes(path string) string {
+	if !strings.Contains(path, "%") {
+		return path
+	}
+	const upperHex = "0123456789ABCDEF"
+	var out strings.Builder
+	out.Grow(len(path))
+	n := len(path)
+	for i := 0; i < n; {
+		if v, ok := escapeValueAt(path, i); ok {
+			if isUnreservedByte(v) {
+				out.WriteByte(v)
+			} else {
+				out.WriteByte('%')
+				out.WriteByte(upperHex[v>>4])
+				out.WriteByte(upperHex[v&0xF])
+			}
+			i += 3
+			continue
+		}
+		out.WriteByte(path[i])
+		i++
+	}
+	return out.String()
+}
+
+// escapeValueAt decodes the percent-escape at path[i], if one is present.
+func escapeValueAt(path string, i int) (byte, bool) {
+	if path[i] != '%' || i+2 >= len(path) {
+		return 0, false
+	}
+	hi, okHi := hexDigitValue(path[i+1])
+	lo, okLo := hexDigitValue(path[i+2])
+	if !okHi || !okLo {
+		return 0, false
+	}
+	return hi<<4 | lo, true
+}
+
+func hexDigitValue(c byte) (byte, bool) {
+	switch {
+	case '0' <= c && c <= '9':
+		return c - '0', true
+	case 'a' <= c && c <= 'f':
+		return c - 'a' + 10, true
+	case 'A' <= c && c <= 'F':
+		return c - 'A' + 10, true
+	}
+	return 0, false
+}
+
+func isUnreservedByte(v byte) bool {
+	switch {
+	case 'A' <= v && v <= 'Z', 'a' <= v && v <= 'z', '0' <= v && v <= '9':
+		return true
+	}
+	switch v {
+	case '-', '.', '_', '~':
+		return true
+	}
+	return false
+}
+
+// removeDotSegments is the RFC 3986 section 5.2.4 algorithm. Unlike
+// path.Clean it preserves empty segments and a trailing slash, so /a/ and
+// /a stay distinct while /a/./b and /a/../b name /a/b and /b.
+func removeDotSegments(path string) string {
+	output := ""
+	input := path
+	for input != "" {
+		if next, nextOutput, handled := stripDotSegmentPrefix(input, output); handled {
+			input, output = next, nextOutput
+			continue
+		}
+		segment, rest := firstPathSegment(input)
+		output += segment
+		input = rest
+	}
+	return output
+}
+
+// stripDotSegmentPrefix applies the RFC 3986 dot-segment rules for the
+// front of the remaining input, reporting whether a rule fired.
+func stripDotSegmentPrefix(input, output string) (string, string, bool) {
+	switch {
+	case strings.HasPrefix(input, "../"):
+		return input[3:], output, true
+	case strings.HasPrefix(input, "./"):
+		return input[2:], output, true
+	case strings.HasPrefix(input, "/./"):
+		return "/" + input[3:], output, true
+	case input == "/.":
+		return "/", output, true
+	case strings.HasPrefix(input, "/../"):
+		return "/" + input[4:], removeLastPathSegment(output), true
+	case input == "/..":
+		return "/", removeLastPathSegment(output), true
+	case input == "." || input == "..":
+		return "", output, true
+	}
+	return input, output, false
+}
+
+// firstPathSegment splits off the first path segment of input, including
+// its leading slash if present, as the RFC 3986 algorithm moves it verbatim.
+func firstPathSegment(input string) (segment, rest string) {
+	start := 0
+	if input[0] == '/' {
+		start = 1
+	}
+	if idx := strings.IndexByte(input[start:], '/'); idx >= 0 {
+		return input[:start+idx], input[start+idx:]
+	}
+	return input, ""
+}
+
+func removeLastPathSegment(path string) string {
+	if idx := strings.LastIndexByte(path, '/'); idx >= 0 {
+		return path[:idx]
+	}
+	return ""
 }
 
 // Include configured request headers in the cache key so one caller's GET
