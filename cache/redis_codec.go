@@ -189,7 +189,11 @@ func decodeHeaders(r *bytes.Reader) (http.Header, error) {
 		if err != nil {
 			return nil, err
 		}
-		header[string(key)] = values
+		keyString := string(key)
+		if _, duplicate := header[keyString]; duplicate {
+			return nil, fmt.Errorf("cache item: duplicate header key %q", keyString)
+		}
+		header[keyString] = values
 	}
 	return header, nil
 }
@@ -261,6 +265,9 @@ func decodeCacheItem(data []byte) (*CacheItem, error) {
 	}
 	if err := decodeOptionalTail(buf, item); err != nil {
 		return nil, err
+	}
+	if buf.Len() > 0 {
+		return nil, fmt.Errorf("cache item: %d trailing bytes after stored item", buf.Len())
 	}
 
 	return item, nil

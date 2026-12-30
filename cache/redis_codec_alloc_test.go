@@ -39,12 +39,15 @@ func TestDecodeHeadersRejectsImpossibleEntryCounts(t *testing.T) {
 		t.Fatalf("decodeHeaders count 3 with 16 bytes = %v, want exceeds error", err)
 	}
 
-	// Exact boundary: 2 empty header entries fit in 16 bytes.
+	// Exact boundary: 2 one-byte-key header entries with no values fit in
+	// 18 bytes (9 bytes each). Repeated keys are corruption and rejected, so
+	// the boundary entries must use distinct keys.
 	headerBuf.Reset()
 	_ = binary.Write(&headerBuf, binary.LittleEndian, uint32(2))
-	headerBuf.Write(make([]byte, 16))
-	if hdr, err := decodeHeaders(bytes.NewReader(headerBuf.Bytes())); err != nil || len(hdr) != 1 {
-		t.Fatalf("decodeHeaders exact boundary = (%v, %v), want 1 entry, nil", hdr, err)
+	_ = writeHeaderEntry(&headerBuf, "a", nil)
+	_ = writeHeaderEntry(&headerBuf, "b", nil)
+	if hdr, err := decodeHeaders(bytes.NewReader(headerBuf.Bytes())); err != nil || len(hdr) != 2 {
+		t.Fatalf("decodeHeaders exact boundary = (%v, %v), want 2 entries, nil", hdr, err)
 	}
 
 	// 8 bytes can hold at most 2 string values (4 bytes each: 4B valueLen).
