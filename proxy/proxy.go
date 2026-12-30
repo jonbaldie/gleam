@@ -221,12 +221,31 @@ func ParseVaryHeaders(raw string) []string {
 // cache without buffering the body. Upgrade and flush paths stay live.
 type statusResponseWriter struct {
 	http.ResponseWriter
-	status int
+	status      int
+	headersSent bool
 }
 
 func (w *statusResponseWriter) WriteHeader(status int) {
+	if w.headersSent {
+		// Superfluous on the wire: forward it, but the recorded status
+		// stays the one actually sent. 1xx informational responses do
+		// not lock the status; the final response still follows them.
+		w.ResponseWriter.WriteHeader(status)
+		return
+	}
+	if status >= http.StatusOK {
+		w.headersSent = true
+	}
 	w.status = status
 	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusResponseWriter) Write(b []byte) (int, error) {
+	if !w.headersSent {
+		w.headersSent = true
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(b)
 }
 
 func (w *statusResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
@@ -238,6 +257,10 @@ func (w *statusResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 }
 
 func (w *statusResponseWriter) Flush() {
+	if !w.headersSent {
+		// Flushing sends the final headers with an implicit 200.
+		w.WriteHeader(http.StatusOK)
+	}
 	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
 		flusher.Flush()
 	}
